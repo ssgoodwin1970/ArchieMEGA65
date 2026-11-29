@@ -130,7 +130,8 @@ component archie_main is
       hdd_led_o            : out std_logic;
       dbg_rom_loaded_o     : out std_logic;
       dbg_running_o        : out std_logic;
-      dbg_active_o         : out std_logic
+      dbg_active_o         : out std_logic;
+      dbg_kbd_ready_o      : out std_logic
    );
 end component archie_main;
 
@@ -142,6 +143,7 @@ signal hdd_led    : std_logic;
 signal dbg_rom    : std_logic;
 signal dbg_run    : std_logic;
 signal dbg_act    : std_logic;
+signal dbg_kbd    : std_logic;
 
 begin
 
@@ -185,7 +187,8 @@ begin
          hdd_led_o            => hdd_led,
          dbg_rom_loaded_o     => dbg_rom,
          dbg_running_o        => dbg_run,
-         dbg_active_o         => dbg_act
+         dbg_active_o         => dbg_act,
+         dbg_kbd_ready_o      => dbg_kbd
       ); -- i_archie
 
    audio_left_o   <= signed(audio_l);
@@ -197,13 +200,17 @@ begin
    -- Bring-up debug on the drive LED (temporary):
    --    off    = no ROM byte has arrived from the SD card
    --    red    = ROM arrived, Archimedes still held in reset
-   --    yellow = out of reset, but no memory activity (CPU stopped)
-   --    green  = running (memory bus busy)
+   --    yellow = CPU stopped, keyboard handshake was completed
+   --    purple = CPU stopped, keyboard handshake never completed
+   --    cyan   = running, keyboard handshake not (yet) completed
+   --    green  = running, keyboard ready
    --    blue   = floppy / hard disk activity
    drive_led_o     <= dbg_rom or fdd_led or hdd_led;
    drive_led_col_o <= x"0000FF" when (fdd_led or hdd_led) = '1' else
                       x"FF0000" when dbg_run = '0' else
-                      x"FFFF00" when dbg_act = '0' else
+                      x"FFFF00" when dbg_act = '0' and dbg_kbd = '1' else
+                      x"FF00FF" when dbg_act = '0' else
+                      x"00FFFF" when dbg_kbd = '0' else
                       x"00FF00";
 
 

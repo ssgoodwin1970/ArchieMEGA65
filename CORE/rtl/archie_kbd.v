@@ -50,6 +50,7 @@ module archie_kbd
    input            host_strobe,    // KBD_OUT_STROBE: IOC holds it high while "transmitting" a byte
    output reg [7:0] kbd_data,       // KBD_IN_DATA
    output reg       kbd_strobe,     // KBD_IN_STROBE
+   output           kbd_ready_o,    // debug: keyboard reset handshake (RAK2) completed
 
    input      [6:0] key_num_i,      // MEGA65 key number 0..79 (M2M scanner)
    input            key_pressed_n_i,
@@ -169,6 +170,7 @@ reg signed [6:0] m_dx, m_dy;        // values being sent
 reg        kbd_ready = 1'b0;        // set by the protocol block on RAK2
 reg [MOUSE_HOLD_BITS-1:0] mouse_hold = 0;
 wire       mouse_ok = &mouse_hold;
+assign     kbd_ready_o = kbd_ready;
 always @(posedge clk) begin
    if (reset | ~kbd_ready)  mouse_hold <= 0;
    else if (~mouse_ok)      mouse_hold <= mouse_hold + 1'd1;
