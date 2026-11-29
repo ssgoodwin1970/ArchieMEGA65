@@ -79,7 +79,8 @@ module archie_main
    // Debug status (clk_sys): shown on the MEGA65 drive LED
    output            dbg_rom_loaded_o,   // at least one ROM byte arrived
    output            dbg_running_o,      // core is out of reset
-   output reg        dbg_active_o        // CPU/DMA used the memory bus in the last ~0.2 s
+   output reg        dbg_active_o,       // CPU/DMA used the memory bus in the last ~0.2 s
+   output            dbg_kbd_ready_o     // keyboard reset handshake completed
 );
 
 ///////////////////////////////////////////////////////////////////////////////
@@ -240,6 +241,7 @@ archie_kbd #(.CLK_HZ(42000000)) KEYBOARD
    .host_strobe ( kbd_out_strobe ),
    .kbd_data    ( kbd_in_data    ),
    .kbd_strobe  ( kbd_in_strobe  ),
+   .kbd_ready_o ( dbg_kbd_ready_o ),
    .key_num_i       ( key_num_i       ),
    .key_pressed_n_i ( key_pressed_n_i ),
    .mouse_x_i       ( mouse_x_i       ),

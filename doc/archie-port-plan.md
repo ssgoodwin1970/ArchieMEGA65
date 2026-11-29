@@ -166,3 +166,7 @@ mouse code: 1351, 3 buttons).
 => the port-1 "down" line (middle button) reads "pressed" with nothing plugged in, and RISC OS
 waits at start-up while a mouse button is held. Fix: a button is only reported after its line has
 been seen released once since reset (tb_archie_kbd_stuck.v).
+User finding: runs fine straight after flashing, fails after a power cycle (mouSTer or not) ->
+start-up timing, not the mouse. Fixed: HRST now drops queued keyboard replies (stale bytes
+could precede the new HRST reply and stall RISC OS). Debug LED colours restored
+(purple = stopped before handshake, yellow = after, cyan = running without keyboard).

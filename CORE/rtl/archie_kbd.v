@@ -43,6 +43,7 @@ module archie_kbd
    input            host_strobe,    // KBD_OUT_STROBE: IOC holds it high while "transmitting" a byte
    output reg [7:0] kbd_data,       // KBD_IN_DATA
    output reg       kbd_strobe,     // KBD_IN_STROBE
+   output           kbd_ready_o,    // debug: keyboard reset handshake (RAK2) completed
 
    input      [6:0] key_num_i,      // MEGA65 key number 0..79 (M2M scanner)
    input            key_pressed_n_i,
@@ -260,6 +261,8 @@ wire       rq_empty = (rq_wr == rq_rd);
 reg        keys_en  = 0;            // SACK/SMAK
 reg        mouse_en = 0;            // MACK/SMAK
 reg        rqmp_second = 0;         // RQMP: second byte goes out after BACK
+reg        kbd_ready = 0;           // debug: RAK2 seen (handshake completed)
+assign     kbd_ready_o = kbd_ready;
 
 // data packet state: a packet is 2 bytes, BACK between them, xACK after
 localparam P_IDLE = 2'd0, P_WAIT_BACK = 2'd1, P_SEND2 = 2'd2, P_WAIT_ACK = 2'd3;
@@ -277,7 +280,7 @@ always @(posedge clk) begin
 
    if (reset) begin
       rq_wr <= 0; rq_rd <= 0;
-      keys_en <= 0; mouse_en <= 0; rqmp_second <= 0;
+      keys_en <= 0; mouse_en <= 0; rqmp_second <= 0; kbd_ready <= 0;
       pstate <= P_IDLE;
       wait_cnt <= 0;
    end else begin
@@ -285,11 +288,14 @@ always @(posedge clk) begin
       if (host_byte) begin
          casez (host_data)
             8'hFF: begin                                                     // HRST
-                      rq[rq_wr] <= 8'hFF; rq_wr <= rq_wr + 1'd1;
+                      // a (re)started handshake drops any replies still queued, so
+                      // RISC OS never sees stale bytes ahead of this HRST
+                      rq[rq_rd] <= 8'hFF; rq_wr <= rq_rd + 1'd1;
                       keys_en <= 0; mouse_en <= 0; pstate <= P_IDLE;
+                      rqmp_second <= 0; kbd_ready <= 0;
                    end
             8'hFE: begin rq[rq_wr] <= 8'hFE; rq_wr <= rq_wr + 1'd1; end      // RAK1
-            8'hFD: begin rq[rq_wr] <= 8'hFD; rq_wr <= rq_wr + 1'd1; end      // RAK2
+            8'hFD: begin rq[rq_wr] <= 8'hFD; rq_wr <= rq_wr + 1'd1; kbd_ready <= 1'b1; end // RAK2
             8'h20: begin rq[rq_wr] <= 8'h81; rq_wr <= rq_wr + 1'd1; end      // RQID -> KBID
             8'h22: begin                                                     // RQMP
                       rq[rq_wr] <= {1'b0, clamp7(mx_acc)}; rq_wr <= rq_wr + 1'd1;
