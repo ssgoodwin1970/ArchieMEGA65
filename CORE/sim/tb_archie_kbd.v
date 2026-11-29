@@ -6,7 +6,7 @@ reg rst=1, st=0; reg [7:0] d=0; wire [7:0] kd; wire ks;
 reg [6:0] knum=0; reg kpress_a=0; reg [7:0] mx=8'd100, my=8'd100; reg ml=1, mr=1; reg qh=1, qhq=1;
 // emulate the M2M scanner: cycle through 80 keys, key 10 (A) pressed when kpress_a
 always @(posedge clk) knum <= (knum==79) ? 0 : knum+1;
-archie_kbd #(.CLK_HZ(42000000)) u(.clk(clk),.reset(rst),.host_data(d),.host_strobe(st),.kbd_data(kd),.kbd_strobe(ks),
+archie_kbd #(.CLK_HZ(42000000),.MOUSE_HOLD_BITS(10)) u(.clk(clk),.reset(rst),.host_data(d),.host_strobe(st),.kbd_data(kd),.kbd_strobe(ks),
   .key_num_i(knum),.key_pressed_n_i(!(kpress_a && knum==10)),.mouse_x_i(mx),.mouse_y_i(my),.mouse_left_n_i(ml),.mouse_middle_n_i(qh),.mouse_right_n_i(mr),.joy_left_n_i(1'b1),.joy_right_n_i(qhq));
 reg [7:0] last; reg got=0;
 always @(posedge clk) if (ks) begin $display("  keyboard -> host %h", kd); last=kd; got=1; end

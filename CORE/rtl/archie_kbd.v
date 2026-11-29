@@ -39,7 +39,8 @@
 
 module archie_kbd
 #(
-   parameter CLK_HZ = 42000000
+   parameter CLK_HZ          = 42000000,
+   parameter MOUSE_HOLD_BITS = 27         // mouse ignored 2^N clocks (~3 s) after RAK2
 )
 (
    input            clk,
@@ -161,6 +162,18 @@ reg [15:0] mdiv = 0;
 reg        mouse_take;              // mouse packet sent: clear what was reported
 reg signed [6:0] m_dx, m_dy;        // values being sent
 
+// The mouse is ignored until ~3 s after the keyboard reset handshake (RAK2):
+// whatever a mouse adapter puts on the port 1 lines while RISC OS starts up
+// (e.g. a mouSTer in Amiga mode at rest looks like held 1351 buttons) must not
+// reach RISC OS before its keyboard driver is ready.
+reg        kbd_ready = 1'b0;        // set by the protocol block on RAK2
+reg [MOUSE_HOLD_BITS-1:0] mouse_hold = 0;
+wire       mouse_ok = &mouse_hold;
+always @(posedge clk) begin
+   if (reset | ~kbd_ready)  mouse_hold <= 0;
+   else if (~mouse_ok)      mouse_hold <= mouse_hold + 1'd1;
+end
+
 // Amiga detection and quadrature decoding
 reg        amiga = 1'b0;
 reg  [1:0] lr_old = 2'b11;
@@ -193,9 +206,12 @@ always @(posedge clk) begin
       mx_old <= mouse_x_i[6:1]; my_old <= mouse_y_i[6:1];
    end else begin
       // a 1351 never toggles left/right: if they toggle, it is an Amiga mouse
-      if (lr_old != {joy_left_n_i, joy_right_n_i}) amiga <= 1'b1;
+      if (mouse_ok && lr_old != {joy_left_n_i, joy_right_n_i}) amiga <= 1'b1;
 
-      if (amiga) begin
+      if (!mouse_ok) begin
+         mx_acc <= 0; my_acc <= 0;
+         mx_old <= mouse_x_i[6:1]; my_old <= mouse_y_i[6:1];
+      end else if (amiga) begin
          // Amiga: every quadrature edge is one count (Y: up is positive on the Archimedes)
          mx_acc <= mx_acc + qdx - (mouse_take ? m_dx : 7'sd0);
          my_acc <= my_acc - qdy - (mouse_take ? m_dy : 7'sd0);
@@ -237,9 +253,10 @@ end
 wire amiga_right  = amiga && pot_learned && (absdiff(mouse_x_i, potx_idle) > 8'd64);
 wire amiga_middle = amiga && pot_learned && (absdiff(mouse_y_i, poty_idle) > 8'd64);
 
-// buttons as seen by the Archimedes (low active)
-wire btn_menu_n   = amiga ? ~amiga_middle : mouse_middle_n_i;
-wire btn_adjust_n = amiga ? ~amiga_right  : mouse_right_n_i;
+// buttons as seen by the Archimedes (low active); released until mouse_ok
+wire btn_select_n = ~mouse_ok | mouse_left_n_i;
+wire btn_menu_n   = ~mouse_ok | (amiga ? ~amiga_middle : mouse_middle_n_i);
+wire btn_adjust_n = ~mouse_ok | (amiga ? ~amiga_right  : mouse_right_n_i);
 
 ///////////////////////////////////////////////////////////////////////////////
 // Key events: compare the scanner with the last state we reported
@@ -273,10 +290,10 @@ always @(posedge clk) begin
          evq[evq_wr]          <= {~key_down, key_code};
          evq_wr               <= evq_wr + 1'd1;
          reported[key_num_i]  <= key_down;
-      end else if (!evq_full && ~mouse_left_n_i != ml_rep) begin
-         evq[evq_wr] <= {mouse_left_n_i, 8'h70};        // Select
+      end else if (!evq_full && ~btn_select_n != ml_rep) begin
+         evq[evq_wr] <= {btn_select_n, 8'h70};          // Select
          evq_wr      <= evq_wr + 1'd1;
-         ml_rep      <= ~mouse_left_n_i;
+         ml_rep      <= ~btn_select_n;
       end else if (!evq_full && ~btn_menu_n != mm_rep) begin
          evq[evq_wr] <= {btn_menu_n, 8'h71};            // Menu
          evq_wr      <= evq_wr + 1'd1;
@@ -322,6 +339,7 @@ always @(posedge clk) begin
    if (reset) begin
       rq_wr <= 0; rq_rd <= 0;
       keys_en <= 0; mouse_en <= 0; rqmp_second <= 0;
+      kbd_ready <= 0;
       pstate <= P_IDLE;
       wait_cnt <= 0;
    end else begin
@@ -331,9 +349,10 @@ always @(posedge clk) begin
             8'hFF: begin                                                     // HRST
                       rq[rq_wr] <= 8'hFF; rq_wr <= rq_wr + 1'd1;
                       keys_en <= 0; mouse_en <= 0; pstate <= P_IDLE;
+                      kbd_ready <= 1'b0;
                    end
             8'hFE: begin rq[rq_wr] <= 8'hFE; rq_wr <= rq_wr + 1'd1; end      // RAK1
-            8'hFD: begin rq[rq_wr] <= 8'hFD; rq_wr <= rq_wr + 1'd1; end      // RAK2
+            8'hFD: begin rq[rq_wr] <= 8'hFD; rq_wr <= rq_wr + 1'd1; kbd_ready <= 1'b1; end // RAK2
             8'h20: begin rq[rq_wr] <= 8'h81; rq_wr <= rq_wr + 1'd1; end      // RQID -> KBID
             8'h22: begin                                                     // RQMP
                       rq[rq_wr] <= {1'b0, clamp7(mx_acc)}; rq_wr <= rq_wr + 1'd1;

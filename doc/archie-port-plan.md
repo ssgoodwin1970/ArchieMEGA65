@@ -154,3 +154,6 @@ Amiga mouse (mouSTer default mode) is now supported too, detected automatically:
 the port-1 direction lines (M2M debouncer for port-1 directions shortened from 1 ms to 20 us in
 `M2M/vhdl/debouncer.vhd`). Right/middle buttons come from the pot lines (pressed = reading far
 from its idle value); left = fire. If Amiga right/middle don't work, MEGA key = Menu.
+Boot hang with mouSTer (Amiga mode) plugged in, even on a4ef449 (before any new mouse code):
+the idle Amiga lines look like held 1351 buttons. Mouse input is now ignored until ~3 s after
+the keyboard reset handshake (RAK2).
