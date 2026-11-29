@@ -158,6 +158,25 @@ reg         evq_pop;
 // mouse buttons are reported like keys
 reg         ml_rep = 0, mm_rep = 0, mr_rep = 0;
 
+// A mouse button is only reported after its line has been seen released at
+// least once since reset. A line that reads "pressed" from power-on (nothing
+// plugged in, an adapter in another mode, or a button held while switching on)
+// is ignored until it is let go: RISC OS waits forever at start-up if it sees a
+// mouse button held down.
+reg         ml_arm = 0, mm_arm = 0, mr_arm = 0;
+always @(posedge clk) begin
+   if (reset) begin
+      ml_arm <= 0; mm_arm <= 0; mr_arm <= 0;
+   end else begin
+      if (mouse_left_n_i)   ml_arm <= 1'b1;
+      if (mouse_middle_n_i) mm_arm <= 1'b1;
+      if (mouse_right_n_i)  mr_arm <= 1'b1;
+   end
+end
+wire btn_select_n = ~ml_arm | mouse_left_n_i;
+wire btn_menu_n   = ~mm_arm | mouse_middle_n_i;
+wire btn_adjust_n = ~mr_arm | mouse_right_n_i;
+
 always @(posedge clk) begin
    if (reset) begin
       reported <= 80'd0;
@@ -173,18 +192,18 @@ always @(posedge clk) begin
          evq[evq_wr]          <= {~key_down, key_code};
          evq_wr               <= evq_wr + 1'd1;
          reported[key_num_i]  <= key_down;
-      end else if (!evq_full && ~mouse_left_n_i != ml_rep) begin
-         evq[evq_wr] <= {mouse_left_n_i, 8'h70};        // Select
+      end else if (!evq_full && ~btn_select_n != ml_rep) begin
+         evq[evq_wr] <= {btn_select_n, 8'h70};          // Select
          evq_wr      <= evq_wr + 1'd1;
-         ml_rep      <= ~mouse_left_n_i;
-      end else if (!evq_full && ~mouse_middle_n_i != mm_rep) begin
-         evq[evq_wr] <= {mouse_middle_n_i, 8'h71};      // Menu
+         ml_rep      <= ~btn_select_n;
+      end else if (!evq_full && ~btn_menu_n != mm_rep) begin
+         evq[evq_wr] <= {btn_menu_n, 8'h71};            // Menu
          evq_wr      <= evq_wr + 1'd1;
-         mm_rep      <= ~mouse_middle_n_i;
-      end else if (!evq_full && ~mouse_right_n_i != mr_rep) begin
-         evq[evq_wr] <= {mouse_right_n_i, 8'h72};       // Adjust
+         mm_rep      <= ~btn_menu_n;
+      end else if (!evq_full && ~btn_adjust_n != mr_rep) begin
+         evq[evq_wr] <= {btn_adjust_n, 8'h72};          // Adjust
          evq_wr      <= evq_wr + 1'd1;
-         mr_rep      <= ~mouse_right_n_i;
+         mr_rep      <= ~btn_adjust_n;
       end
    end
 end

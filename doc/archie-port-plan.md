@@ -162,3 +162,7 @@ Bisect: 0484a05 (cache) boots, 576p clean, 720p almost clean. f98877c (cache + A
 20 us debounce + start-up guard) hangs with or without a mouse. New mouSTer works in 1351
 mode, so Amiga support, the debounce change and the guard are reverted (back to cc3d60a's
 mouse code: 1351, 3 buttons).
+7c973c4 (cache + 3-button 1351) still hangs without any mouse; 0484a05 (no middle button) boots.
+=> the port-1 "down" line (middle button) reads "pressed" with nothing plugged in, and RISC OS
+waits at start-up while a mouse button is held. Fix: a button is only reported after its line has
+been seen released once since reset (tb_archie_kbd_stuck.v).
