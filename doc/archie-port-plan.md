@@ -170,3 +170,7 @@ User finding: runs fine straight after flashing, fails after a power cycle (mouS
 start-up timing, not the mouse. Fixed: HRST now drops queued keyboard replies (stale bytes
 could precede the new HRST reply and stall RISC OS). Debug LED colours restored
 (purple = stopped before handshake, yellow = after, cyan = running without keyboard).
+1dbd91e: boots straight after flashing, hangs (yellow = after keyboard handshake) after every
+power cycle -> HyperRAM contents. Archie_MiSTer clears RAM while downloading the ROM; the port
+did not. Added: on the first ROM byte, all 2 MB of RAM (block RAM + HyperRAM) are zeroed before
+the CPU is released (ERASE_FIRST/ERASE_LAST parameters; simulations check a short range).

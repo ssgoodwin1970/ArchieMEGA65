@@ -24,7 +24,9 @@
 
 module archie_main
 #(
-   parameter ROM_QUIET_BITS = 20          // core stays in reset 2^N clk_sys cycles after the last ROM byte
+   parameter ROM_QUIET_BITS = 20,         // core stays in reset 2^N clk_sys cycles after the last ROM byte
+   parameter [18:0] ERASE_FIRST = 19'h00000,  // RAM clear range (word addresses); simulation uses a short range
+   parameter [18:0] ERASE_LAST  = 19'h7FFFF
 )
 (
    input             clk_sys,
@@ -100,7 +102,16 @@ always @(posedge clk_sys) begin
       rom_quiet  <= rom_quiet + 1'd1;
 end
 
-wire core_reset = reset_i | rom_loading_i | ~rom_loaded | ~&rom_quiet;
+// RAM clear, as Archie_MiSTer does while it downloads the ROM: when the first
+// ROM byte arrives, all 2 MB of Archimedes RAM are set to zero before the CPU
+// may run. RISC OS relies on this; after a power cycle the HyperRAM holds
+// random data (straight after flashing it happened to hold the old contents).
+reg        erase_start  = 1'b0;     // one clock pulse on the first ROM byte
+reg        erase_active = 1'b0;     // set/cleared by the memory bridge
+reg [18:0] erase_addr;              // RAM word address (2 MB = 512K words)
+always @(posedge clk_sys) erase_start <= rom_wr_i & ~rom_loaded;
+
+wire core_reset = reset_i | rom_loading_i | ~rom_loaded | ~&rom_quiet | erase_active | erase_start;
 
 assign dbg_rom_loaded_o = rom_loaded;
 assign dbg_running_o    = ~core_reset;
@@ -505,6 +516,7 @@ localparam ST_ROM   = 4'd5;   // ROM loader write
 localparam ST_LOW   = 4'd6;   // block RAM read (lowram)
 localparam ST_LOWW  = 4'd7;   // block RAM write (lowram)
 localparam ST_CRD   = 4'd8;   // cache read
+localparam ST_ERASE = 4'd9;   // RAM clear: HyperRAM write of a zero word
 
 reg  [3:0] state = ST_IDLE;
 
@@ -527,7 +539,10 @@ always @(posedge clk_sys) begin
 
    case (state)
       ST_IDLE: begin
-         if (rom_pending & ~rom_done) begin
+         if (erase_start) begin
+            erase_active <= 1'b1;
+            erase_addr   <= ERASE_FIRST;
+         end else if (rom_pending & ~rom_done) begin
             avm_write_o      <= 1'b1;
             avm_read_o       <= 1'b0;
             avm_address_o    <= {1'b1, rom_waddr};
@@ -540,6 +555,23 @@ always @(posedge clk_sys) begin
                c_we    <= 4'b1111;
             end
             state            <= ST_ROM;
+         end else if (erase_active) begin
+            if (erase_addr[18:LOWRAM_BITS] == 0) begin
+               // first 512 KB: block RAM, one word per clock
+               low_addr  <= erase_addr[LOWRAM_BITS-1:0];
+               low_wdata <= 32'd0;
+               low_we    <= 4'b1111;
+               erase_addr <= erase_addr + 1'd1;
+               if (erase_addr == ERASE_LAST) erase_active <= 1'b0;
+            end else begin
+               avm_write_o      <= 1'b1;
+               avm_read_o       <= 1'b0;
+               avm_address_o    <= {1'b0, erase_addr};
+               avm_writedata_o  <= 32'd0;
+               avm_byteenable_o <= 4'b1111;
+               avm_burstcount_o <= 8'd1;
+               state            <= ST_ERASE;
+            end
          end else if (core_stb_out & core_cyc_out & ~wb_ack & ~core_reset & core_low) begin
             // first 512 KB: block RAM, never HyperRAM
             low_addr <= core_waddr[LOWRAM_BITS-1:0];
@@ -584,6 +616,13 @@ always @(posedge clk_sys) begin
                state            <= ST_FILL;
             end
          end
+      end
+
+      ST_ERASE: if (~avm_waitrequest_i) begin
+         avm_write_o <= 1'b0;
+         erase_addr  <= erase_addr + 1'd1;
+         if (erase_addr == ERASE_LAST) erase_active <= 1'b0;   // last word written
+         state       <= ST_IDLE;
       end
 
       ST_ROM: if (~avm_waitrequest_i) begin

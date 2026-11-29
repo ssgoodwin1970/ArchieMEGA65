@@ -14,7 +14,7 @@ FILES="$(ls $R/amber/a23_*.v | grep -v -E 'config_defines|localparams|functions|
   $R/ioc_irq.v $R/ioc.v $R/memc_translator.v $R/memc.v $R/archimedes_top.v rtl/xilinx_rams.v rtl/archie_kbd.v rtl/archie_main.v"
 echo "== Test 1: RAM in block RAM (first 512 KB), ROM through the cache"
 iverilog -g2012 -I $R/amber -s tb -o $T/tb.vvp sim/tb_archie_main.v sim/cpu_export_stub.v $FILES
-(cd rtl && vvp -n $T/tb.vvp | grep -v "^VCD" | grep -v riscdevide | tail -2)
+(cd rtl && vvp -n $T/tb.vvp | grep -v "^VCD" | grep -v riscdevide | tail -3)
 echo "== Test 2: RAM in HyperRAM (1 MB) through the 128 KB cache"
 iverilog -g2012 -I $R/amber -s tb -o $T/tb_hr.vvp sim/tb_archie_main_hr.v sim/cpu_export_stub.v $FILES
-(cd rtl && vvp -n $T/tb_hr.vvp | grep -v "^VCD" | grep -v riscdevide | tail -2)
+(cd rtl && vvp -n $T/tb_hr.vvp | grep -v "^VCD" | grep -v riscdevide | tail -3)
