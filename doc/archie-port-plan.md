@@ -157,3 +157,8 @@ from its idle value); left = fire. If Amiga right/middle don't work, MEGA key = 
 Boot hang with mouSTer (Amiga mode) plugged in, even on a4ef449 (before any new mouse code):
 the idle Amiga lines look like held 1351 buttons. Mouse input is now ignored until ~3 s after
 the keyboard reset handshake (RAK2).
+
+Bisect: 0484a05 (cache) boots, 576p clean, 720p almost clean. f98877c (cache + Amiga mouse +
+20 us debounce + start-up guard) hangs with or without a mouse. New mouSTer works in 1351
+mode, so Amiga support, the debounce change and the guard are reverted (back to cc3d60a's
+mouse code: 1351, 3 buttons).

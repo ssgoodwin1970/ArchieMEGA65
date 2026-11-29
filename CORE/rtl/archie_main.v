@@ -79,8 +79,7 @@ module archie_main
    // Debug status (clk_sys): shown on the MEGA65 drive LED
    output            dbg_rom_loaded_o,   // at least one ROM byte arrived
    output            dbg_running_o,      // core is out of reset
-   output reg        dbg_active_o,       // CPU/DMA used the memory bus in the last ~0.2 s
-   output            dbg_kbd_ready_o     // keyboard reset handshake completed
+   output reg        dbg_active_o        // CPU/DMA used the memory bus in the last ~0.2 s
 );
 
 ///////////////////////////////////////////////////////////////////////////////
@@ -241,16 +240,13 @@ archie_kbd #(.CLK_HZ(42000000)) KEYBOARD
    .host_strobe ( kbd_out_strobe ),
    .kbd_data    ( kbd_in_data    ),
    .kbd_strobe  ( kbd_in_strobe  ),
-   .kbd_ready_o ( dbg_kbd_ready_o ),
    .key_num_i       ( key_num_i       ),
    .key_pressed_n_i ( key_pressed_n_i ),
    .mouse_x_i       ( mouse_x_i       ),
    .mouse_y_i       ( mouse_y_i       ),
    .mouse_left_n_i   ( joy0_n_i[4]    ),   // port 1 fire = left button   (Select)
    .mouse_middle_n_i ( joy0_n_i[1]    ),   // port 1 down = middle button (Menu)
-   .mouse_right_n_i  ( joy0_n_i[0]    ),   // port 1 up   = right button  (Adjust)
-   .joy_left_n_i     ( joy0_n_i[2]    ),   // Amiga mouse VQ
-   .joy_right_n_i    ( joy0_n_i[3]    )    // Amiga mouse HQ
+   .mouse_right_n_i  ( joy0_n_i[0]    )    // port 1 up   = right button  (Adjust)
 );
 
 ///////////////////////////////////////////////////////////////////////////////
