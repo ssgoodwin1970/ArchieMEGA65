@@ -174,3 +174,15 @@ could precede the new HRST reply and stall RISC OS). Debug LED colours restored
 power cycle -> HyperRAM contents. Archie_MiSTer clears RAM while downloading the ROM; the port
 did not. Added: on the first ROM byte, all 2 MB of RAM (block RAM + HyperRAM) are zeroed before
 the CPU is released (ERASE_FIRST/ERASE_LAST parameters; simulations check a short range).
+
+### Amiga mouse, second try (after the RAM-clear fix)
+693095f boots reliably after power-off, with or without a mouse. A real Amiga mouse moved
+on port 1 showed up as the Menu button: its H quadrature line is the "down" pin (1351 middle).
+The earlier Amiga support was reverted while the power-off hang (uncleared RAM) and the stuck
+middle line were still confusing the bisect, so it is back, with safeguards:
+- auto-detect: left/right lines toggling = Amiga mouse (a 1351 never uses them);
+- in 1351 mode, middle/right (down/up) must be steady 30 ms before they count, so movement
+  before detection never sends Menu/Adjust; buttons are still armed only after a release;
+- port-1 direction debounce 50 us (M2M debouncer) so quadrature edges get through;
+- Amiga right/middle buttons from the pot lines (far from the idle reading); MEGA key = Menu.
+Test: CORE/sim/tb_archie_kbd_amiga.v.
