@@ -76,93 +76,52 @@ type WHS_RECORD_ARRAY_TYPE is array (0 to WHS_RECORDS - 1) of WHS_RECORD_TYPE;
 
 constant SCR_WELCOME : string :=
 
-   "Acorn Archimedes for MEGA65 (work in progress)\n" &
-   "Ported from Archie_MiSTer with MiSTer2MEGA65\n\n" &
+   "\n Acorn Archimedes for MEGA65 (WIP)\n\n" &
+   " Ported from Archie_MiSTer\n" &
+   " Powered by MiSTer2MEGA65\n\n" &
 
-   -- We are not insisting. But it would be nice if you gave us credit for MiSTer2MEGA65 by leaving these lines in
-   "Powered by MiSTer2MEGA65 Version [WIP],\n" &
-   "done by sy2002 and MJoergen in 2022\n" &
+   " Key                Archimedes\n" &
+   " " & CHR_LINE_10 & CHR_LINE_10 & CHR_LINE_10 & CHR_LINE_1 & "\n" &
+   " Help               Options menu\n" &
+   " Run/Stop           F12 (command line)\n" &
+   " Restore            Break\n" &
+   " F1 F3 F5 F7        F1 F2 F3 F4\n" &
+   " F9 F11 F13         F5 F6 F7\n" &
+   " MEGA               Menu (middle button)\n" &
+   " No Scroll          Adjust (right button)\n\n" &
 
-   "\n\nEdit config.vhd to modify welcome screen.\n\n" &
-   "You can for example show the keyboard map.\n" &
-   "Look at this example for the Demo core:\n\n\n" &
+   " Mouse: 1351 or Amiga mouse in port 1.\n" &
+   " Floppies: 800K .adf files on the SD card,\n" &
+   " mount them in the Options menu (Help).\n\n" &
 
-   "    Key                Demo core\n" &
-   "    " & CHR_LINE_10 & CHR_LINE_10 & CHR_LINE_10 & CHR_LINE_1 & CHR_LINE_1 & "\n" &
-   "    Left Cursor        Paddle left\n" &
-   "    Right Cursor       Paddle right\n" &
-   "    Space              Start game\n" &
-   "    Help               Options menu\n\n\n" &
-
-   "\n\n    Press Space to continue.\n\n\n";
+   " Press Space to continue.\n";
 
 constant HELP_1 : string :=
 
-   "\n Demo Core for MEGA65 Version 1\n\n" &
+   "\n Acorn Archimedes for MEGA65 (WIP)\n\n" &
 
-   " MiSTer port 2022 by YOU\n" &
-   " Powered by MiSTer2MEGA65\n\n\n" &
+   " Floppy drives\n" &
+   " " & CHR_LINE_10 & CHR_LINE_1 & CHR_LINE_1 & CHR_LINE_1 & "\n" &
+   " Put .adf disk images (800K, as used by\n" &
+   " the MiSTer) into /archie on the SD card.\n" &
+   " Floppy 0 is :0 in RISC OS, 1 is :1.\n" &
+   " Changes are written back to the .adf a\n" &
+   " few seconds after the last write.\n\n" &
 
-   " Lorem ipsum dolor sit amet, consetetur\n" &
-   " sadipscing elitr, sed diam nonumy eirmod\n" &
-   " Mpor invidunt ut labore et dolore magna\n" &
-   " aliquyam erat, sed diam voluptua. At vero\n" &
-   " eos et accusam et justo duo.\n\n" &
+   " Keyboard and mouse\n" &
+   " " & CHR_LINE_10 & CHR_LINE_1 & CHR_LINE_1 & CHR_LINE_1 & CHR_LINE_1 & CHR_LINE_1 & CHR_LINE_1 & CHR_LINE_1 & CHR_LINE_1 & "\n" &
+   " Run/Stop = F12, Restore = Break,\n" &
+   " MEGA = Menu, No Scroll = Adjust.\n" &
+   " 1351 or Amiga mouse in port 1. The Amiga\n" &
+   " right button needs a pull-up resistor.\n\n" &
 
-   " Dolores et ea rebum. Stet clita kasd gube\n" &
-   " gren, no sea takimata sanctus est Lorem ip\n" &
-   " Sed diam nonumy eirmod tempor invidunt ut\n" &
-   " labore et dolore magna aliquyam era\n\n" &
-
-   " Cursor right to learn more.       (1 of 3)\n" &
-   " Press Space to close the help screen.";
-
-constant HELP_2 : string :=
-
-   "\n Demo Core for MEGA65 Version 1\n\n" &
-
-   " XYZ ABCDEFGH:\n\n" &
-
-   " 1. ABCD EFGH\n" &
-   " 2. IJK LM NOPQ RSTUVWXYZ\n" &
-   " 3. 10 20 30 40 50\n\n" &
-
-   " a) Dolores et ea rebum\n" &
-   " b) Takimata sanctus est\n" &
-   " c) Tempor Invidunt ut\n" &
-   " d) Sed Diam Nonumy eirmod te\n" &
-   " e) Awesome\n\n" &
-
-   " Ut wisi enim ad minim veniam, quis nostru\n" &
-   " exerci tation ullamcorper suscipit lobor\n" &
-   " tis nisl ut aliquip ex ea commodo.\n\n" &
-
-   " Crsr left: Prev  Crsr right: Next (2 of 3)\n" &
-   " Press Space to close the help screen.";
-
-constant HELP_3 : string :=
-
-   "\n Help Screens\n\n" &
-
-   " You can have 255 screens per help topic.\n\n" &
-
-   " 15 topics overall.\n" &
-   " 1 menu item per topic.\n\n\n\n" &
-
-   " Cursor left to go back.           (3 of 3)\n" &
    " Press Space to close the help screen.";
 
 -- Concatenate all your Welcome and Help screens into one large string, so that during synthesis one large string ROM can be build.
-constant WHS_DATA : string := SCR_WELCOME & HELP_1 & HELP_2 & HELP_3;
+constant WHS_DATA : string := SCR_WELCOME & HELP_1;
 
--- The WHS array needs the start address of each page. As a best practice: Just define some constants, that you can name for example
--- just like you named the string constants and then add _START. Use the 'length attribute of VHDL to add up all previous strings
--- so that the Synthesis tool can calculate the start addresses: Your first string starts at zero, your next one at the address which
--- is equal to the length of the first one, your next one at the address which is equal to the sum of the previous ones, and so on.
 constant SCR_WELCOME_START : natural := 0;
 constant HELP_1_START      : natural := SCR_WELCOME'length;
-constant HELP_2_START      : natural := HELP_1_START + HELP_1'length;
-constant HELP_3_START      : natural := HELP_2_START + HELP_2'length;
 
 -- Fill the WHS array with page start addresses and the length of each page.
 -- Make sure that array element 0 is always your Welcome page. If you don't use a welcome page, fill everything with zeros.
@@ -173,9 +132,9 @@ constant WHS : WHS_RECORD_ARRAY_TYPE := (
     page_length   => (SCR_WELCOME'length, 0, 0)),
 
    --- Help pages
-   (page_count    => 3,
-    page_start    => (HELP_1_START,  HELP_2_START,  HELP_3_START),
-    page_length   => (HELP_1'length, HELP_2'length, HELP_3'length))
+   (page_count    => 1,
+    page_start    => (HELP_1_START,  0, 0),
+    page_length   => (HELP_1'length, 0, 0))
 );
 
 --------------------------------------------------------------------------------------------------------------------
@@ -329,112 +288,83 @@ constant OPTM_S_SAVING     : string := "<Saving>";          -- the internal writ
 --             Do use a lower case \n. If you forget one of them or if you use upper case, you will run into undefined behavior.
 --          2. Start each line that contains an actual menu item (multi- or single-select) with a Space character,
 --             otherwise you will experience visual glitches.
-constant OPTM_SIZE         : natural := 35;  -- amount of items including empty lines:
+constant OPTM_SIZE         : natural := 25;  -- amount of items including empty lines:
                                              -- needs to be equal to the number of lines in OPTM_ITEMS and amount of items in OPTM_GROUPS
                                              -- IMPORTANT: If SAVE_SETTINGS is true and OPTM_SIZE changes: Make sure to re-generate and
                                              -- and re-distribute the config file. You can make a new one using M2M/tools/make_config.sh
 
 -- Net size of the Options menu on the screen in characters (excluding the frame, which is hardcoded to two characters)
 -- Without submenus: Use OPTM_SIZE as height, otherwise count how large the actually visible main menu is.
-constant OPTM_DX           : natural := 23;
-constant OPTM_DY           : natural := 24;
+constant OPTM_DX           : natural := 28;
+constant OPTM_DY           : natural := 14;
 
+-- Line numbers (counting from 0) are used in mega65.vhd as C_MENU_*: keep them in sync
 constant OPTM_ITEMS        : string :=
 
-   " Demo Headline A\n"     &
-   "\n"                     &
-   " Item A.1\n"            &
-   " Item A.2\n"            &
-   " Item A.3\n"            &
-   " Item A.4\n"            &
-   "\n"                     &
-   " Demo Headline B\n"     &
-   "\n"                     &
+   " Acorn Archimedes\n"     &   --  0
+   "\n"                      &   --  1
+   " Floppy 0: %s\n"         &   --  2
+   " Floppy 1: %s\n"         &   --  3
+   "\n"                      &   --  4
 
-   " HDMI: %s\n"            &    -- HDMI submenu
-   " HDMI Settings\n"       &
-   "\n"                     &
-   " 720p 50 Hz 16:9\n"     &
-   " 720p 60 Hz 16:9\n"     &
-   " 576p 50 Hz 4:3\n"      &
-   " 576p 50 Hz 5:4\n"      &
-   " 640x480 60 Hz\n"       &
-   " 720x480 59.94 Hz\n"    &
-   " 800x600 60 Hz\n"       &
-   "\n"                     &
-   " Back to main menu\n"   &
+   " HDMI: %s\n"             &   --  5  HDMI submenu
+   " HDMI Settings\n"        &   --  6
+   "\n"                      &   --  7
+   " 720p 50 Hz 16:9\n"      &   --  8
+   " 720p 60 Hz 16:9\n"      &   --  9
+   " 576p 50 Hz 4:3\n"       &   -- 10
+   " 576p 50 Hz 5:4\n"       &   -- 11
+   " 640x480 60 Hz\n"        &   -- 12
+   " 720x480 59.94 Hz\n"     &   -- 13
+   " 800x600 60 Hz\n"        &   -- 14
+   "\n"                      &   -- 15
+   " Back to main menu\n"    &   -- 16
 
-   "\n"                     &
-   " Drives\n"              &
-   "\n"                     &
-   " Drive X:%s\n"          &
-   " Drive Y:%s\n"          &
-   " Drive Z:%s\n"          &
-   "\n"                     &
-   " Another Headline\n"    &
-   "\n"                     &
-   " HDMI: CRT emulation\n" &
-   " HDMI: Zoom-in\n"       &
-   " Audio improvements\n"  &
-   "\n"                     &
-   " Close Menu\n";
+   "\n"                      &   -- 17
+   " HDMI: CRT emulation\n"  &   -- 18
+   " HDMI: Zoom-in\n"        &   -- 19
+   " Audio improvements\n"   &   -- 20
+   "\n"                      &   -- 21
+   " About & Help\n"         &   -- 22
+   "\n"                      &   -- 23
+   " Close Menu\n";              -- 24
 
--- define your own constants here and choose meaningful names
--- make sure that your first group uses the value 1 (0 means "no menu item", such as text and line),
--- and be aware that you can only have a maximum of 254 groups (255 means "Close Menu");
--- also make sure that your group numbers are monotonic increasing (e.g. 1, 2, 3, 4, ...)
--- single-select items and therefore also drive mount items need to have unique identifiers
-constant OPTM_G_Demo_A     : integer := 1;
-constant OPTM_G_HDMI       : integer := 2;
-constant OPTM_G_Drive_X    : integer := 3;
-constant OPTM_G_Drive_Y    : integer := 4;
-constant OPTM_G_Drive_Z    : integer := 5;
-constant OPTM_G_CRT        : integer := 6;
-constant OPTM_G_Zoom       : integer := 7;
-constant OPTM_G_Audio      : integer := 8;
+constant OPTM_G_FLOPPY0    : integer := 1;
+constant OPTM_G_FLOPPY1    : integer := 2;
+constant OPTM_G_HDMI       : integer := 3;
+constant OPTM_G_CRT        : integer := 4;
+constant OPTM_G_Zoom       : integer := 5;
+constant OPTM_G_Audio      : integer := 6;
+constant OPTM_G_ABOUT      : integer := 7;
 
 -- !!! DO NOT TOUCH !!!
 type OPTM_GTYPE is array (0 to OPTM_SIZE - 1) of integer range 0 to 2**OPTM_GTC- 1;
 
--- define your menu groups: which menu items are belonging together to form a group?
--- where are separator lines? which items should be selected by default?
--- make sure that you have exactly the same amount of entries here than in OPTM_ITEMS and defined by OPTM_SIZE
-constant OPTM_GROUPS       : OPTM_GTYPE := ( OPTM_G_TEXT + OPTM_G_HEADLINE,            -- Headline "Demo Headline A"
+constant OPTM_GROUPS       : OPTM_GTYPE := ( OPTM_G_TEXT + OPTM_G_HEADLINE,            -- Acorn Archimedes
                                              OPTM_G_LINE,                              -- Line
-                                             OPTM_G_Demo_A + OPTM_G_START,             -- Item A.1, cursor start position
-                                             OPTM_G_Demo_A + OPTM_G_STDSEL,            -- Item A.2, selected by default
-                                             OPTM_G_Demo_A,                            -- Item A.3
-                                             OPTM_G_Demo_A,                            -- Item A.4
-                                             OPTM_G_LINE,                              -- Line
-                                             OPTM_G_TEXT + OPTM_G_HEADLINE,            -- Headline "Demo Headline B"
+                                             OPTM_G_FLOPPY0 + OPTM_G_MOUNT_DRV + OPTM_G_START, -- Floppy 0 (drive 0)
+                                             OPTM_G_FLOPPY1 + OPTM_G_MOUNT_DRV,        -- Floppy 1 (drive 1)
                                              OPTM_G_LINE,                              -- Line
 
                                              OPTM_G_SUBMENU,                           -- HDMI submenu block: START: "HDMI: %s"
                                              OPTM_G_TEXT + OPTM_G_HEADLINE,            -- Headline "HDMI Settings"
                                              OPTM_G_LINE,                              -- Line
-                                             OPTM_G_HDMI + OPTM_G_STDSEL,              -- 720p 50 Hz 16:9, selected by default
+                                             OPTM_G_HDMI,                              -- 720p 50 Hz 16:9
                                              OPTM_G_HDMI,                              -- 720p 60 Hz 16:9
-                                             OPTM_G_HDMI,                              -- 576p 50 Hz 4:3
+                                             OPTM_G_HDMI + OPTM_G_STDSEL,              -- 576p 50 Hz 4:3, selected by default
                                              OPTM_G_HDMI,                              -- 576p 50 Hz 5:4
                                              OPTM_G_HDMI,                              -- 640x480 60 Hz
                                              OPTM_G_HDMI,                              -- 720x480 59.94 Hz
-                                             OPTM_G_HDMI,                              -- 600p 60 Hz
-                                             OPTM_G_LINE,                              -- open
-                                             OPTM_G_CLOSE + OPTM_G_SUBMENU,            -- Close submenu / back to main menu
-                                                                                       -- HDMI submenu block: END
+                                             OPTM_G_HDMI,                              -- 800x600 60 Hz
+                                             OPTM_G_LINE,                              -- Line
+                                             OPTM_G_CLOSE + OPTM_G_SUBMENU,            -- Back to main menu / HDMI submenu block: END
 
-                                             OPTM_G_LINE,                              -- Line
-                                             OPTM_G_TEXT + OPTM_G_HEADLINE,            -- Headline "Drives"
-                                             OPTM_G_LINE,                              -- Line
-                                             OPTM_G_Drive_X + OPTM_G_MOUNT_DRV,        -- Drive X
-                                             OPTM_G_Drive_Y + OPTM_G_MOUNT_DRV,        -- Drive Y
-                                             OPTM_G_Drive_Z + OPTM_G_MOUNT_DRV,        -- Drive Z
-                                             OPTM_G_LINE,                              -- Line
-                                             OPTM_G_TEXT + OPTM_G_HEADLINE,            -- Headline "Another Headline"
                                              OPTM_G_LINE,                              -- Line
                                              OPTM_G_CRT     + OPTM_G_SINGLESEL,        -- On/Off toggle ("Single Select")
                                              OPTM_G_Zoom    + OPTM_G_SINGLESEL,        -- On/Off toggle ("Single Select")
                                              OPTM_G_Audio   + OPTM_G_SINGLESEL,        -- On/Off toggle ("Single Select")
+                                             OPTM_G_LINE,                              -- Line
+                                             OPTM_G_ABOUT   + OPTM_G_HELP,             -- About & Help (WHS 1)
                                              OPTM_G_LINE,                              -- Line
                                              OPTM_G_CLOSE                              -- Close Menu
                                            );

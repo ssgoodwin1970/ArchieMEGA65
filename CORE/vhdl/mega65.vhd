@@ -14,6 +14,7 @@ library work;
 use work.globals.all;
 use work.types_pkg.all;
 use work.video_modes_pkg.all;
+use work.vdrives_pkg.all;
 
 library xpm;
 use xpm.vcomponents.all;
@@ -276,25 +277,116 @@ signal main_drive_led_col     : std_logic_vector(23 downto 0);
 ---------------------------------------------------------------------------------------------
 
 ---------------------------------------------------------------------------------------------
--- Democore & example stuff: Delete before starting to port your own core
+-- Options menu items (line numbers in config.vhd's OPTM_ITEMS, counting from 0)
 ---------------------------------------------------------------------------------------------
 
--- Democore menu items
-constant C_MENU_HDMI_16_9_50   : natural := 12;
-constant C_MENU_HDMI_16_9_60   : natural := 13;
-constant C_MENU_HDMI_4_3_50    : natural := 14;
-constant C_MENU_HDMI_5_4_50    : natural := 15;
-constant C_MENU_HDMI_640_60    : natural := 16;
-constant C_MENU_HDMI_720_5994  : natural := 17;
-constant C_MENU_SVGA_800_60    : natural := 18;
-constant C_MENU_CRT_EMULATION  : natural := 30;
-constant C_MENU_HDMI_ZOOM      : natural := 31;
-constant C_MENU_IMPROVE_AUDIO  : natural := 32;
+constant C_MENU_HDMI_16_9_50   : natural := 8;
+constant C_MENU_HDMI_16_9_60   : natural := 9;
+constant C_MENU_HDMI_4_3_50    : natural := 10;
+constant C_MENU_HDMI_5_4_50    : natural := 11;
+constant C_MENU_HDMI_640_60    : natural := 12;
+constant C_MENU_HDMI_720_5994  : natural := 13;
+constant C_MENU_SVGA_800_60    : natural := 14;
+constant C_MENU_CRT_EMULATION  : natural := 18;
+constant C_MENU_HDMI_ZOOM      : natural := 19;
+constant C_MENU_IMPROVE_AUDIO  : natural := 20;
 
--- QNICE clock domain
-signal qnice_demo_vd_data_o   : std_logic_vector(15 downto 0);
-signal qnice_demo_vd_ce       : std_logic;
-signal qnice_demo_vd_we       : std_logic;
+---------------------------------------------------------------------------------------------
+-- Floppy drives
+---------------------------------------------------------------------------------------------
+
+-- main clock domain: fdc1772 <-> archie_sd_bridge
+signal main_img_mounted       : std_logic_vector(1 downto 0);
+signal main_img_readonly      : std_logic;
+signal main_img_size          : std_logic_vector(31 downto 0);
+signal main_sd_lba            : std_logic_vector(31 downto 0);
+signal main_sd_rd             : std_logic_vector(1 downto 0);
+signal main_sd_wr             : std_logic_vector(1 downto 0);
+signal main_sd_ack            : std_logic;
+signal main_sd_buff_addr      : std_logic_vector(7 downto 0);
+signal main_sd_buff_dout      : std_logic_vector(15 downto 0);
+signal main_sd_buff_din       : std_logic_vector(15 downto 0);
+signal main_sd_buff_wr        : std_logic;
+
+-- QNICE clock domain: archie_sd_bridge <-> vdrives
+signal qnice_vd_data_o        : std_logic_vector(15 downto 0);
+signal qnice_vd_ce            : std_logic;
+signal qnice_vd_we            : std_logic;
+signal qnice_br_lba           : std_logic_vector(31 downto 0);
+signal qnice_br_rd            : std_logic_vector(1 downto 0);
+signal qnice_br_wr            : std_logic_vector(1 downto 0);
+signal qnice_br_ack           : std_logic_vector(1 downto 0);
+signal qnice_br_din           : std_logic_vector(7 downto 0);
+signal qnice_sd_lba           : vd_vec_array(C_VDNUM - 1 downto 0)(31 downto 0);
+signal qnice_sd_blk_cnt       : vd_vec_array(C_VDNUM - 1 downto 0)(5 downto 0);
+signal qnice_sd_rd            : vd_std_array(C_VDNUM - 1 downto 0);
+signal qnice_sd_wr            : vd_std_array(C_VDNUM - 1 downto 0);
+signal qnice_sd_ack           : vd_std_array(C_VDNUM - 1 downto 0);
+signal qnice_sd_buff_addr     : std_logic_vector(13 downto 0);
+signal qnice_sd_buff_dout     : std_logic_vector(7 downto 0);
+signal qnice_sd_buff_din      : vd_vec_array(C_VDNUM - 1 downto 0)(7 downto 0);
+signal qnice_sd_buff_wr       : std_logic;
+
+-- QNICE clock domain: disk image mount buffers (in HyperRAM, see C_HMAP_FDBUF)
+signal qnice_fdbuf_cs         : std_logic;
+signal qnice_fdbuf_wait       : std_logic;
+signal qnice_fdbuf_address    : std_logic_vector(31 downto 0);
+signal qnice_fdbuf_readdata   : std_logic_vector(15 downto 0);
+signal qnice_fdbuf_avm_write  : std_logic;
+signal qnice_fdbuf_avm_read   : std_logic;
+signal qnice_fdbuf_avm_address: std_logic_vector(31 downto 0);
+signal qnice_fdbuf_avm_wdata  : std_logic_vector(15 downto 0);
+signal qnice_fdbuf_avm_be     : std_logic_vector(1 downto 0);
+signal qnice_fdbuf_avm_burst  : std_logic_vector(7 downto 0);
+signal qnice_fdbuf_avm_rdata  : std_logic_vector(15 downto 0);
+signal qnice_fdbuf_avm_rvalid : std_logic;
+signal qnice_fdbuf_avm_wait   : std_logic;
+
+-- HyperRAM clock domain: floppy buffers and Archimedes memory share the core's HyperRAM port
+signal hr_fd_write            : std_logic;
+signal hr_fd_read             : std_logic;
+signal hr_fd_address          : std_logic_vector(31 downto 0);
+signal hr_fd_writedata        : std_logic_vector(15 downto 0);
+signal hr_fd_byteenable       : std_logic_vector(1 downto 0);
+signal hr_fd_burstcount       : std_logic_vector(7 downto 0);
+signal hr_fd_readdata         : std_logic_vector(15 downto 0);
+signal hr_fd_readdatavalid    : std_logic;
+signal hr_fd_waitrequest      : std_logic;
+
+signal hr_arc_write           : std_logic;
+signal hr_arc_read            : std_logic;
+signal hr_arc_address         : std_logic_vector(31 downto 0);
+signal hr_arc_writedata       : std_logic_vector(15 downto 0);
+signal hr_arc_byteenable      : std_logic_vector(1 downto 0);
+signal hr_arc_burstcount      : std_logic_vector(7 downto 0);
+signal hr_arc_readdata        : std_logic_vector(15 downto 0);
+signal hr_arc_readdatavalid   : std_logic;
+signal hr_arc_waitrequest     : std_logic;
+
+component archie_sd_bridge is
+   port (
+      clk_sys           : in  std_logic;
+      rst_sys           : in  std_logic;
+      fdc_lba_i         : in  std_logic_vector(31 downto 0);
+      fdc_rd_i          : in  std_logic_vector(1 downto 0);
+      fdc_wr_i          : in  std_logic_vector(1 downto 0);
+      fdc_ack_o         : out std_logic;
+      fdc_buff_addr_o   : out std_logic_vector(7 downto 0);
+      fdc_buff_dout_o   : out std_logic_vector(15 downto 0);
+      fdc_buff_wr_o     : out std_logic;
+      fdc_buff_din_i    : in  std_logic_vector(15 downto 0);
+      clk_q             : in  std_logic;
+      rst_q             : in  std_logic;
+      vd_lba_o          : out std_logic_vector(31 downto 0);
+      vd_rd_o           : out std_logic_vector(1 downto 0);
+      vd_wr_o           : out std_logic_vector(1 downto 0);
+      vd_ack_i          : in  std_logic_vector(1 downto 0);
+      vd_buff_addr_i    : in  std_logic_vector(13 downto 0);
+      vd_buff_dout_i    : in  std_logic_vector(7 downto 0);
+      vd_buff_wr_i      : in  std_logic;
+      vd_buff_din_o     : out std_logic_vector(7 downto 0)
+   );
+end component archie_sd_bridge;
 
 begin
 
@@ -438,6 +530,18 @@ begin
          avm_readdatavalid_i  => main_avm_readdatavalid,
          avm_waitrequest_i    => main_avm_waitrequest,
 
+         img_mounted_i        => main_img_mounted,
+         img_size_i           => main_img_size,
+         img_wp_i             => main_img_readonly,
+         sd_lba_o             => main_sd_lba,
+         sd_rd_o              => main_sd_rd,
+         sd_wr_o              => main_sd_wr,
+         sd_ack_i             => main_sd_ack,
+         sd_buff_addr_i       => main_sd_buff_addr,
+         sd_buff_dout_i       => main_sd_buff_dout,
+         sd_buff_din_o        => main_sd_buff_din,
+         sd_buff_wr_i         => main_sd_buff_wr,
+
          drive_led_o          => main_drive_led,
          drive_led_col_o      => main_drive_led_col
       ); -- i_main
@@ -500,19 +604,59 @@ begin
          s_avm_readdata_o      => hr_avm_readdata,
          s_avm_readdatavalid_o => hr_avm_readdatavalid,
          s_avm_waitrequest_o   => hr_avm_waitrequest,
-         m_avm_write_o         => hr_core_write_o,
-         m_avm_read_o          => hr_core_read_o,
+         m_avm_write_o         => hr_arc_write,
+         m_avm_read_o          => hr_arc_read,
          m_avm_address_o       => hr_core_address16,
-         m_avm_writedata_o     => hr_core_writedata_o,
-         m_avm_byteenable_o    => hr_core_byteenable_o,
-         m_avm_burstcount_o    => hr_core_burstcount_o,
-         m_avm_readdata_i      => hr_core_readdata_i,
-         m_avm_readdatavalid_i => hr_core_readdatavalid_i,
-         m_avm_waitrequest_i   => hr_core_waitrequest_i
+         m_avm_writedata_o     => hr_arc_writedata,
+         m_avm_byteenable_o    => hr_arc_byteenable,
+         m_avm_burstcount_o    => hr_arc_burstcount,
+         m_avm_readdata_i      => hr_arc_readdata,
+         m_avm_readdatavalid_i => hr_arc_readdatavalid,
+         m_avm_waitrequest_i   => hr_arc_waitrequest
       ); -- i_avm_decrease_archie
 
    -- HyperRAM address is in 16-bit words; C_HMAP_ARCHIE is in units of 4k words
-   hr_core_address_o <= std_logic_vector(shift_left(resize(unsigned(C_HMAP_ARCHIE), 32), 12) + resize(unsigned(hr_core_address16), 32));
+   hr_arc_address <= std_logic_vector(shift_left(resize(unsigned(C_HMAP_ARCHIE), 32), 12) + resize(unsigned(hr_core_address16), 32));
+
+   -- The Archimedes and the floppy mount buffers (QNICE) share the core's HyperRAM port
+   i_avm_arbit_archie : entity work.avm_arbit
+      generic map (
+         G_PREFER_SWAP  => false,
+         G_FREQ_HZ      => BOARD_CLK_SPEED,
+         G_ADDRESS_SIZE => 32,
+         G_DATA_SIZE    => 16
+      )
+      port map (
+         clk_i                  => hr_clk_i,
+         rst_i                  => hr_rst_i,
+         s0_avm_write_i         => hr_arc_write,
+         s0_avm_read_i          => hr_arc_read,
+         s0_avm_address_i       => hr_arc_address,
+         s0_avm_writedata_i     => hr_arc_writedata,
+         s0_avm_byteenable_i    => hr_arc_byteenable,
+         s0_avm_burstcount_i    => hr_arc_burstcount,
+         s0_avm_readdata_o      => hr_arc_readdata,
+         s0_avm_readdatavalid_o => hr_arc_readdatavalid,
+         s0_avm_waitrequest_o   => hr_arc_waitrequest,
+         s1_avm_write_i         => hr_fd_write,
+         s1_avm_read_i          => hr_fd_read,
+         s1_avm_address_i       => hr_fd_address,
+         s1_avm_writedata_i     => hr_fd_writedata,
+         s1_avm_byteenable_i    => hr_fd_byteenable,
+         s1_avm_burstcount_i    => hr_fd_burstcount,
+         s1_avm_readdata_o      => hr_fd_readdata,
+         s1_avm_readdatavalid_o => hr_fd_readdatavalid,
+         s1_avm_waitrequest_o   => hr_fd_waitrequest,
+         m_avm_write_o          => hr_core_write_o,
+         m_avm_read_o           => hr_core_read_o,
+         m_avm_address_o        => hr_core_address_o,
+         m_avm_writedata_o      => hr_core_writedata_o,
+         m_avm_byteenable_o     => hr_core_byteenable_o,
+         m_avm_burstcount_o     => hr_core_burstcount_o,
+         m_avm_readdata_i       => hr_core_readdata_i,
+         m_avm_readdatavalid_i  => hr_core_readdatavalid_i,
+         m_avm_waitrequest_i    => hr_core_waitrequest_i
+      ); -- i_avm_arbit_archie
 
    ---------------------------------------------------------------------------------------------
    -- Audio and video settings (QNICE clock domain)
@@ -579,17 +723,27 @@ begin
       qnice_dev_data_o     <= x"EEEE";
       qnice_dev_wait_o     <= '0';
 
-      -- Demo core specific: Delete before starting to port your core
-      qnice_demo_vd_ce     <= '0';
-      qnice_demo_vd_we     <= '0';
+      qnice_vd_ce          <= '0';
+      qnice_vd_we          <= '0';
+      qnice_fdbuf_cs       <= '0';
 
       case qnice_dev_id_i is
 
-         -- Demo core specific stuff: delete before porting your own core
-         when C_DEV_DEMO_VD =>
-            qnice_demo_vd_ce     <= qnice_dev_ce_i;
-            qnice_demo_vd_we     <= qnice_dev_we_i;
-            qnice_dev_data_o     <= qnice_demo_vd_data_o;
+         -- Virtual drives (vdrives.vhd)
+         when C_DEV_ARCHIE_VD =>
+            qnice_vd_ce          <= qnice_dev_ce_i;
+            qnice_vd_we          <= qnice_dev_we_i;
+            qnice_dev_data_o     <= qnice_vd_data_o;
+
+         -- Disk image mount buffers: one byte per QNICE address, stored packed in HyperRAM
+         when C_DEV_ARCHIE_FD0 | C_DEV_ARCHIE_FD1 =>
+            qnice_fdbuf_cs       <= qnice_dev_ce_i;
+            qnice_dev_wait_o     <= qnice_fdbuf_wait;
+            if qnice_dev_addr_i(0) = '1' then
+               qnice_dev_data_o  <= x"00" & qnice_fdbuf_readdata(15 downto 8);
+            else
+               qnice_dev_data_o  <= x"00" & qnice_fdbuf_readdata(7 downto 0);
+            end if;
 
          -- RISC OS ROM loader: write-only byte stream (see i_qnice2rom below)
          when C_DEV_ARCHIE_ROM =>
@@ -678,19 +832,13 @@ begin
    -- by setting G_FALLING_A or G_FALLING_B (depending on which port you use) to true.
 
    ---------------------------------------------------------------------------------------
-   -- Virtual drive handler
+   -- Floppy drives 0 and 1: M2M virtual drives
    --
-   -- Only added for demo-purposes at this place, so that we can demonstrate the
-   -- firmware's ability to browse files and folders. It is very likely, that the
-   -- virtual drive handler needs to be placed somewhere else, for example inside
-   -- main.vhd. We advise to delete this before starting to port a core and re-adding
-   -- it later (and at the right place), if and when needed.
+   -- The firmware copies a mounted .adf into its mount buffer (C_DEV_ARCHIE_FD0/1, kept in
+   -- HyperRAM at C_HMAP_FDBUF) and serves 512-byte blocks from there through vdrives.vhd.
+   -- archie_sd_bridge.v turns this into the 16-bit block interface fdc1772 expects.
    ---------------------------------------------------------------------------------------
 
-   -- @TODO:
-   -- a) In case that this is handled in main.vhd, you need to add the appropriate ports to i_main
-   -- b) You might want to change the drive led's color (just like the C64 core does) as long as
-   --    the cache is dirty (i.e. as long as the write process is not finished, yet)
    main_drive_led_o     <= main_drive_led;
    main_drive_led_col_o <= main_drive_led_col;
 
@@ -705,40 +853,134 @@ begin
          reset_core_i      => main_reset_core_i,
 
          -- Core clock domain
-         img_mounted_o     => open,
-         img_readonly_o    => open,
-         img_size_o        => open,
+         img_mounted_o     => main_img_mounted,
+         img_readonly_o    => main_img_readonly,
+         img_size_o        => main_img_size,
          img_type_o        => open,
          drive_mounted_o   => open,
-
-         -- Cache output signals: The dirty flags can be used to enforce data consistency
-         -- (for example by ignoring/delaying a reset or delaying a drive unmount/mount, etc.)
-         -- The flushing flags can be used to signal the fact that the caches are currently
-         -- flushing to the user, for example using a special color/signal for example
-         -- at the drive led
          cache_dirty_o     => open,
          cache_flushing_o  => open,
 
          -- QNICE clock domain
-         sd_lba_i          => (others => (others => '0')),
-         sd_blk_cnt_i      => (others => (others => '0')),
-         sd_rd_i           => (others => '0'),
-         sd_wr_i           => (others => '0'),
-         sd_ack_o          => open,
+         sd_lba_i          => qnice_sd_lba,
+         sd_blk_cnt_i      => qnice_sd_blk_cnt,
+         sd_rd_i           => qnice_sd_rd,
+         sd_wr_i           => qnice_sd_wr,
+         sd_ack_o          => qnice_sd_ack,
 
-         sd_buff_addr_o    => open,
-         sd_buff_dout_o    => open,
-         sd_buff_din_i     => (others => (others => '0')),
-         sd_buff_wr_o      => open,
+         sd_buff_addr_o    => qnice_sd_buff_addr,
+         sd_buff_dout_o    => qnice_sd_buff_dout,
+         sd_buff_din_i     => qnice_sd_buff_din,
+         sd_buff_wr_o      => qnice_sd_buff_wr,
 
-         -- QNICE interface (MMIO, 4k-segmented)
-         -- qnice_addr is 28-bit because we have a 16-bit window selector and a 4k window: 65536*4096 = 268.435.456 = 2^28
          qnice_addr_i      => qnice_dev_addr_i,
          qnice_data_i      => qnice_dev_data_i,
-         qnice_data_o      => qnice_demo_vd_data_o,
-         qnice_ce_i        => qnice_demo_vd_ce,
-         qnice_we_i        => qnice_demo_vd_we
+         qnice_data_o      => qnice_vd_data_o,
+         qnice_ce_i        => qnice_vd_ce,
+         qnice_we_i        => qnice_vd_we
       ); -- i_vdrives
+
+   gen_vd_wiring : for i in 0 to C_VDNUM - 1 generate
+      qnice_sd_lba(i)      <= qnice_br_lba;
+      qnice_sd_blk_cnt(i)  <= (others => '0');                  -- one 512-byte block per request
+      qnice_sd_rd(i)       <= qnice_br_rd(i);
+      qnice_sd_wr(i)       <= qnice_br_wr(i);
+      qnice_br_ack(i)      <= qnice_sd_ack(i);
+      qnice_sd_buff_din(i) <= qnice_br_din;
+   end generate gen_vd_wiring;
+
+   i_sd_bridge : archie_sd_bridge
+      port map (
+         clk_sys           => main_clk,
+         rst_sys           => main_rst,
+         fdc_lba_i         => main_sd_lba,
+         fdc_rd_i          => main_sd_rd,
+         fdc_wr_i          => main_sd_wr,
+         fdc_ack_o         => main_sd_ack,
+         fdc_buff_addr_o   => main_sd_buff_addr,
+         fdc_buff_dout_o   => main_sd_buff_dout,
+         fdc_buff_wr_o     => main_sd_buff_wr,
+         fdc_buff_din_i    => main_sd_buff_din,
+         clk_q             => qnice_clk_i,
+         rst_q             => qnice_rst_i,
+         vd_lba_o          => qnice_br_lba,
+         vd_rd_o           => qnice_br_rd,
+         vd_wr_o           => qnice_br_wr,
+         vd_ack_i          => qnice_br_ack,
+         vd_buff_addr_i    => qnice_sd_buff_addr,
+         vd_buff_dout_i    => qnice_sd_buff_dout,
+         vd_buff_wr_i      => qnice_sd_buff_wr,
+         vd_buff_din_o     => qnice_br_din
+      ); -- i_sd_bridge
+
+   ---------------------------------------------------------------------------------------
+   -- Disk image mount buffers in HyperRAM
+   --
+   -- QNICE byte address n of drive d (device C_DEV_ARCHIE_FD0 + d) is stored in the
+   -- 16-bit HyperRAM word C_HMAP_FDBUF*4096 + d*512K + n/2, low byte = even n.
+   -- 1 MB per drive: enough for an 800K .adf.
+   ---------------------------------------------------------------------------------------
+
+   qnice_fdbuf_address <= std_logic_vector(
+                             shift_left(resize(unsigned(C_HMAP_FDBUF), 32), 12)
+                           + shift_left(resize(unsigned(qnice_dev_id_i(0 downto 0)), 32), 19)
+                           + resize(unsigned(qnice_dev_addr_i(19 downto 1)), 32));
+
+   i_qnice2fdbuf : entity work.qnice2hyperram
+      port map (
+         clk_i                 => qnice_clk_i,
+         rst_i                 => qnice_rst_i,
+         s_qnice_wait_o        => qnice_fdbuf_wait,
+         s_qnice_address_i     => qnice_fdbuf_address,
+         s_qnice_cs_i          => qnice_fdbuf_cs,
+         s_qnice_write_i       => qnice_dev_we_i,
+         s_qnice_writedata_i   => qnice_dev_data_i(7 downto 0) & qnice_dev_data_i(7 downto 0),
+         s_qnice_byteenable_i  => qnice_dev_addr_i(0) & not qnice_dev_addr_i(0),
+         s_qnice_readdata_o    => qnice_fdbuf_readdata,
+         m_avm_write_o         => qnice_fdbuf_avm_write,
+         m_avm_read_o          => qnice_fdbuf_avm_read,
+         m_avm_address_o       => qnice_fdbuf_avm_address,
+         m_avm_writedata_o     => qnice_fdbuf_avm_wdata,
+         m_avm_byteenable_o    => qnice_fdbuf_avm_be,
+         m_avm_burstcount_o    => qnice_fdbuf_avm_burst,
+         m_avm_readdata_i      => qnice_fdbuf_avm_rdata,
+         m_avm_readdatavalid_i => qnice_fdbuf_avm_rvalid,
+         m_avm_waitrequest_i   => qnice_fdbuf_avm_wait
+      ); -- i_qnice2fdbuf
+
+   i_avm_fifo_fdbuf : entity work.avm_fifo
+      generic map (
+         G_WR_DEPTH     => 16,
+         G_RD_DEPTH     => 16,
+         G_FILL_SIZE    => 1,
+         G_ADDRESS_SIZE => 32,
+         G_DATA_SIZE    => 16
+      )
+      port map (
+         s_clk_i               => qnice_clk_i,
+         s_rst_i               => qnice_rst_i,
+         s_avm_waitrequest_o   => qnice_fdbuf_avm_wait,
+         s_avm_write_i         => qnice_fdbuf_avm_write,
+         s_avm_read_i          => qnice_fdbuf_avm_read,
+         s_avm_address_i       => qnice_fdbuf_avm_address,
+         s_avm_writedata_i     => qnice_fdbuf_avm_wdata,
+         s_avm_byteenable_i    => qnice_fdbuf_avm_be,
+         s_avm_burstcount_i    => qnice_fdbuf_avm_burst,
+         s_avm_readdata_o      => qnice_fdbuf_avm_rdata,
+         s_avm_readdatavalid_o => qnice_fdbuf_avm_rvalid,
+         m_clk_i               => hr_clk_i,
+         m_rst_i               => hr_rst_i,
+         m_avm_waitrequest_i   => hr_fd_waitrequest,
+         m_avm_write_o         => hr_fd_write,
+         m_avm_read_o          => hr_fd_read,
+         m_avm_address_o       => hr_fd_address,
+         m_avm_writedata_o     => hr_fd_writedata,
+         m_avm_byteenable_o    => hr_fd_byteenable,
+         m_avm_burstcount_o    => hr_fd_burstcount,
+         m_avm_readdata_i      => hr_fd_readdata,
+         m_avm_readdatavalid_i => hr_fd_readdatavalid
+      ); -- i_avm_fifo_fdbuf
+
 
 end architecture synthesis;
 

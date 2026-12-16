@@ -84,6 +84,19 @@ entity main is
       avm_readdatavalid_i     : in  std_logic;
       avm_waitrequest_i       : in  std_logic;
 
+      -- Floppy: fdc1772 "SD" interface (main clock domain), see archie_sd_bridge.v
+      img_mounted_i           : in  std_logic_vector(1 downto 0);
+      img_size_i              : in  std_logic_vector(31 downto 0);
+      img_wp_i                : in  std_logic;
+      sd_lba_o                : out std_logic_vector(31 downto 0);
+      sd_rd_o                 : out std_logic_vector(1 downto 0);
+      sd_wr_o                 : out std_logic_vector(1 downto 0);
+      sd_ack_i                : in  std_logic;
+      sd_buff_addr_i          : in  std_logic_vector(7 downto 0);
+      sd_buff_dout_i          : in  std_logic_vector(15 downto 0);
+      sd_buff_din_o           : out std_logic_vector(15 downto 0);
+      sd_buff_wr_i            : in  std_logic;
+
       drive_led_o             : out std_logic;
       drive_led_col_o         : out std_logic_vector(23 downto 0)
    );
@@ -126,6 +139,17 @@ component archie_main is
       key_pressed_n_i      : in  std_logic;
       mouse_x_i            : in  std_logic_vector(7 downto 0);
       mouse_y_i            : in  std_logic_vector(7 downto 0);
+      img_mounted_i        : in  std_logic_vector(1 downto 0);
+      img_size_i           : in  std_logic_vector(31 downto 0);
+      img_wp_i             : in  std_logic;
+      sd_lba_o             : out std_logic_vector(31 downto 0);
+      sd_rd_o              : out std_logic_vector(1 downto 0);
+      sd_wr_o              : out std_logic_vector(1 downto 0);
+      sd_ack_i             : in  std_logic;
+      sd_buff_addr_i       : in  std_logic_vector(7 downto 0);
+      sd_buff_dout_i       : in  std_logic_vector(15 downto 0);
+      sd_buff_din_o        : out std_logic_vector(15 downto 0);
+      sd_buff_wr_i         : in  std_logic;
       fdd_led_o            : out std_logic;
       hdd_led_o            : out std_logic;
       dbg_rom_loaded_o     : out std_logic;
@@ -183,6 +207,17 @@ begin
          key_pressed_n_i      => kb_key_pressed_n_i,
          mouse_x_i            => pot1_x_i,
          mouse_y_i            => pot1_y_i,
+         img_mounted_i        => img_mounted_i,
+         img_size_i           => img_size_i,
+         img_wp_i             => img_wp_i,
+         sd_lba_o             => sd_lba_o,
+         sd_rd_o              => sd_rd_o,
+         sd_wr_o              => sd_wr_o,
+         sd_ack_i             => sd_ack_i,
+         sd_buff_addr_i       => sd_buff_addr_i,
+         sd_buff_dout_i       => sd_buff_dout_i,
+         sd_buff_din_o        => sd_buff_din_o,
+         sd_buff_wr_i         => sd_buff_wr_i,
          fdd_led_o            => fdd_led,
          hdd_led_o            => hdd_led,
          dbg_rom_loaded_o     => dbg_rom,

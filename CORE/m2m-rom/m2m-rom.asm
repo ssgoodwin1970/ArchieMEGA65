@@ -80,7 +80,22 @@ SUBMENU_SUMMARY XOR     R8, R8                  ; R8 = 0 = no custom string
 ;  R10: @TODO: Future release: Context (see CTX_* in sysdef.asm)
 ; Output:
 ;   R8: 0=do not filter file, i.e. show file
-FILTER_FILES    XOR     R8, R8                  ; R8 = 0 = do not filter file
+FILTER_FILES    INCRB
+                MOVE    R9, R0
+
+                CMP     1, R9                   ; do not filter directories
+                RBRA    _FFILES_SHOW, Z
+
+                MOVE    ARC_IMGFILE_ADF, R9     ; ".ADF" disk image?
+                RSUB    M2M$CHK_EXT, 1
+                RBRA    _FFILES_SHOW, C         ; yes: show it
+
+                MOVE    1, R8                   ; no: filter it
+                RBRA    _FFILES_RET, 1
+
+_FFILES_SHOW    XOR     R8, R8                  ; R8 = 0 = do not filter
+_FFILES_RET     MOVE    R0, R9
+                DECRB
                 RET
 
 ; PREP_LOAD_IMAGE callback function:
@@ -98,8 +113,30 @@ FILTER_FILES    XOR     R8, R8                  ; R8 = 0 = do not filter file
 ; Output:
 ;   R8: 0=OK, error code otherwise
 ;   R9: image type if R8=0, otherwise 0 or optional ptr to  error msg string
-PREP_LOAD_IMAGE XOR     R8, R8                  ; no errors
-                XOR     R9, R9                  ; image type hardcoded to 0
+PREP_LOAD_IMAGE INCRB
+
+                ; Disk images: only 800K Archimedes floppies (819200 bytes)
+                ; fit into the 1 MB mount buffer per drive
+                MOVE    R8, R0
+                MOVE    R8, R1
+                ADD     FAT32$FDH_SIZE_LO, R0
+                MOVE    @R0, R0                 ; R0: low word of file size
+                ADD     FAT32$FDH_SIZE_HI, R1
+                MOVE    @R1, R1                 ; R1: high word of file size
+
+                CMP     ARC_ADF_SIZE_L, R0
+                RBRA    _PREP_LI_BAD, !Z
+                CMP     ARC_ADF_SIZE_H, R1
+                RBRA    _PREP_LI_BAD, !Z
+
+                XOR     R8, R8                  ; no errors
+                XOR     R9, R9                  ; image type 0
+                RBRA    _PREP_LI_RET, 1
+
+_PREP_LI_BAD    MOVE    1, R8                   ; error
+                MOVE    WRN_WRONG_ADF, R9       ; error message
+
+_PREP_LI_RET    DECRB
                 RET
 
 ; ----------------------------------------------------------------------------
@@ -184,6 +221,15 @@ CUSTOM_MSG      XOR     R8, R8
 ; ----------------------------------------------------------------------------
 
 ; Add your core specific constants and strings here
+
+ARC_IMGFILE_ADF .ASCII_W ".ADF"
+ARC_ADF_SIZE_L  .EQU 0x8000                     ; 819200 = 0x000C8000 bytes
+ARC_ADF_SIZE_H  .EQU 0x000C
+
+WRN_WRONG_ADF   .ASCII_P "\n\nOnly 800K Archimedes floppy images are\n"
+                .ASCII_P "supported: the .adf must be exactly\n"
+                .ASCII_P "819200 bytes."
+                .ASCII_W "\n\nPress SPACE to continue.\n"
 
 ; This needs to be the last thing before the "Variables" sections starts
 END_OF_ROM      .DW 0

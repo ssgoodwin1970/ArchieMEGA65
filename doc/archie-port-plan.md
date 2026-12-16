@@ -190,3 +190,17 @@ Hardware result (a0e8e76): Amiga mouse moves, both axes reversed -> flipped. Lef
 MEGA = Menu OK. Right button dead: MEGA65 pot lines have no pull-up and Amiga mice don't either
 (see MEGA65 mega65-core mouse_input.vhdl), so it can't be read without a pull-up resistor on
 pin 9. NO SCROLL key now = Adjust.
+
+## Floppy drives and the Archimedes menu (stage 1 of disks)
+- config.vhd: new menu (25 lines): Floppy 0, Floppy 1, HDMI submenu (default 576p 4:3),
+  CRT emulation, zoom, audio filter, About & Help. Line numbers = C_MENU_* in mega65.vhd.
+  The settings file /archie/archiecfg must now be 25 bytes (sdcard/archie/archiecfg, all 0xFF).
+- M2M vdrives (2 drives) -> archie_sd_bridge.v (QNICE clock, 8-bit) <-> fdc1772 (42 MHz,
+  16-bit WIDE). One 512-byte block per request through a 256x16 dual-clock transfer RAM.
+  Test: CORE/sim/tb_archie_sd_bridge.v (1 KB sector read + write).
+- Mount buffers: QNICE devices C_DEV_ARCHIE_FD0/1, kept in HyperRAM at C_HMAP_FDBUF (bytes
+  2..4 MB, 1 MB per drive, two bytes per 16-bit word). ascal uses only buffer 0 (0..2 MB) with
+  triple buffering off. qnice2hyperram -> avm_fifo -> avm_arbit shared with the Archie path.
+- Firmware hooks: browser shows only folders and .ADF; only 819200-byte images are accepted.
+- tools/build.sh now assembles the firmware itself and stops if that fails.
+Next: OS ROM choice in the menu; then hard disks straight from the SD card.

@@ -75,6 +75,19 @@ module archie_main
    input       [7:0] mouse_x_i,
    input       [7:0] mouse_y_i,
 
+   // Floppy: fdc1772 "SD" interface (clk_sys), see archie_sd_bridge.v
+   input       [1:0] img_mounted_i,      // strobe per drive: image mounted (img_size = 0: ejected)
+   input      [31:0] img_size_i,
+   input             img_wp_i,
+   output     [31:0] sd_lba_o,
+   output      [1:0] sd_rd_o,
+   output      [1:0] sd_wr_o,
+   input             sd_ack_i,
+   input       [7:0] sd_buff_addr_i,
+   input      [15:0] sd_buff_dout_i,
+   output     [15:0] sd_buff_din_o,
+   input             sd_buff_wr_i,
+
    output            fdd_led_o,
    output            hdd_led_o,
 
@@ -211,18 +224,18 @@ archimedes_top #(42000000) ARCHIMEDES
    .fdd_led           ( fdd_led_o           ),
    .hdd_led           ( hdd_led_o           ),
 
-   // Floppy: not connected yet (phase 4)
-   .img_mounted       ( 2'b00               ),
-   .img_size          ( 32'd0               ),
-   .img_wp            ( 1'b1                ),
-   .sd_lba            (                     ),
-   .sd_rd             (                     ),
-   .sd_wr             (                     ),
-   .sd_ack            ( 1'b0                ),
-   .sd_buff_addr      ( 8'd0                ),
-   .sd_buff_dout      ( 16'd0               ),
-   .sd_buff_din       (                     ),
-   .sd_buff_wr        ( 1'b0                ),
+   // Floppy: M2M virtual drives through archie_sd_bridge.v
+   .img_mounted       ( img_mounted_i       ),
+   .img_size          ( img_size_i          ),
+   .img_wp            ( img_wp_i            ),
+   .sd_lba            ( sd_lba_o            ),
+   .sd_rd             ( sd_rd_o             ),
+   .sd_wr             ( sd_wr_o             ),
+   .sd_ack            ( sd_ack_i            ),
+   .sd_buff_addr      ( sd_buff_addr_i      ),
+   .sd_buff_dout      ( sd_buff_dout_i      ),
+   .sd_buff_din       ( sd_buff_din_o       ),
+   .sd_buff_wr        ( sd_buff_wr_i        ),
 
    // IDE: not connected yet (phase 6)
    .ide_req           (                     ),
