@@ -25,7 +25,7 @@
 //   - 1351 mouse in port 1 (e.g. mouSTer with type=c1351): pot X/Y bits [6:1]
 //     count position. Buttons like a real Acorn mouse:
 //       fire = left = Select, down = middle = Menu, up = right = Adjust.
-//     MEGA key = Menu as well, for 2-button mice.
+//     MEGA key = Menu and NO SCROLL = Adjust as well, for 2-button mice.
 //   - Amiga mouse in port 1 (a real Amiga mouse, or mouSTer type=amiga),
 //     detected automatically the first time the left/right lines toggle (a 1351
 //     never uses them). Quadrature: H = down, HQ = right (X); V = up, VQ = left (Y).
@@ -138,7 +138,7 @@ function [7:0] arc_code(input [6:0] k);
       7'd61: arc_code = 8'h71;  // MEGA       -> Menu (middle mouse button)
       7'd62: arc_code = 8'h27;  // Q
       7'd63: arc_code = 8'h0C;  // RUN/STOP   -> F12 (command line)
-      7'd64: arc_code = 8'h0E;  // NO SCROLL  -> Scroll Lock
+      7'd64: arc_code = 8'h72;  // NO SCROLL  -> Adjust (right mouse button; Amiga right button needs a pull-up)
       7'd65: arc_code = 8'h26;  // TAB
       7'd66: arc_code = 8'h5E;  // ALT        -> Alt
       7'd68: arc_code = 8'h05;  // F9         -> F5
@@ -307,9 +307,9 @@ always @(posedge clk) begin
       mx_acc <= 0; my_acc <= 0;
       mx_old <= mouse_x_i[6:1]; my_old <= mouse_y_i[6:1];
    end else if (amiga) begin
-      // Amiga: every quadrature edge is one count (Y: up is positive on the Archimedes)
-      mx_acc <= mx_acc + qdx - (mouse_take ? m_dx : 7'sd0);
-      my_acc <= my_acc - qdy - (mouse_take ? m_dy : 7'sd0);
+      // Amiga: every quadrature edge is one count (signs checked on hardware)
+      mx_acc <= mx_acc - qdx - (mouse_take ? m_dx : 7'sd0);
+      my_acc <= my_acc + qdy - (mouse_take ? m_dy : 7'sd0);
    end else if (mdiv == 0) begin
       // 1351: sample the pots about every 1.5 ms; ignore jumps (noise / no mouse)
       if (mx_d > -6'sd16 && mx_d < 6'sd16) mx_acc <= mx_acc + mx_d - (mouse_take ? m_dx : 7'sd0);

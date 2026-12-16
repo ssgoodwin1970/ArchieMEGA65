@@ -186,3 +186,7 @@ middle line were still confusing the bisect, so it is back, with safeguards:
 - port-1 direction debounce 50 us (M2M debouncer) so quadrature edges get through;
 - Amiga right/middle buttons from the pot lines (far from the idle reading); MEGA key = Menu.
 Test: CORE/sim/tb_archie_kbd_amiga.v.
+Hardware result (a0e8e76): Amiga mouse moves, both axes reversed -> flipped. Left = Select OK,
+MEGA = Menu OK. Right button dead: MEGA65 pot lines have no pull-up and Amiga mice don't either
+(see MEGA65 mega65-core mouse_input.vhdl), so it can't be read without a pull-up resistor on
+pin 9. NO SCROLL key now = Adjust.
