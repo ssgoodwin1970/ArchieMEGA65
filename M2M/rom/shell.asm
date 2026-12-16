@@ -985,7 +985,8 @@ _HANDLE_IO_NXT3 ADD     1, R0                   ; next drive
                 CMP     R0, R1                  ; done?
                 RBRA    _HANDLE_IO_3, !Z        ; no, continue
 
-_HANDLE_IO_RET  SYSCALL(leave, 1)
+_HANDLE_IO_RET  RSUB    CORE_HANDLE_IO, 1       ; core specific I/O (m2m-rom.asm)
+                SYSCALL(leave, 1)
                 RET
 
 ; Handle read request from drive number in R8:

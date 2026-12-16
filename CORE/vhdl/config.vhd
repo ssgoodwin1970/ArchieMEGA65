@@ -91,7 +91,8 @@ constant SCR_WELCOME : string :=
    " No Scroll          Adjust (right button)\n\n" &
 
    " Mouse: 1351 or Amiga mouse in port 1.\n" &
-   " Floppies: 800K .adf files on the SD card,\n" &
+   " Floppies (.adf) and hard disks (.hdf):\n" &
+   " put them into /archie on the SD card and\n" &
    " mount them in the Options menu (Help).\n\n" &
 
    " Press Space to continue.\n";
@@ -107,6 +108,13 @@ constant HELP_1 : string :=
    " Floppy 0 is :0 in RISC OS, 1 is :1.\n" &
    " Changes are written back to the .adf a\n" &
    " few seconds after the last write.\n\n" &
+
+   " Hard disks\n" &
+   " " & CHR_LINE_10 & "\n" &
+   " Put MiSTer .hdf images into /archie and\n" &
+   " mount them as Hard disk 0 or 1. They\n" &
+   " are read and written directly on the\n" &
+   " SD card. RISC OS sees them as IDEFS.\n\n" &
 
    " Keyboard and mouse\n" &
    " " & CHR_LINE_10 & CHR_LINE_1 & CHR_LINE_1 & CHR_LINE_1 & CHR_LINE_1 & CHR_LINE_1 & CHR_LINE_1 & CHR_LINE_1 & CHR_LINE_1 & "\n" &
@@ -288,7 +296,7 @@ constant OPTM_S_SAVING     : string := "<Saving>";          -- the internal writ
 --             Do use a lower case \n. If you forget one of them or if you use upper case, you will run into undefined behavior.
 --          2. Start each line that contains an actual menu item (multi- or single-select) with a Space character,
 --             otherwise you will experience visual glitches.
-constant OPTM_SIZE         : natural := 25;  -- amount of items including empty lines:
+constant OPTM_SIZE         : natural := 27;  -- amount of items including empty lines:
                                              -- needs to be equal to the number of lines in OPTM_ITEMS and amount of items in OPTM_GROUPS
                                              -- IMPORTANT: If SAVE_SETTINGS is true and OPTM_SIZE changes: Make sure to re-generate and
                                              -- and re-distribute the config file. You can make a new one using M2M/tools/make_config.sh
@@ -296,7 +304,7 @@ constant OPTM_SIZE         : natural := 25;  -- amount of items including empty 
 -- Net size of the Options menu on the screen in characters (excluding the frame, which is hardcoded to two characters)
 -- Without submenus: Use OPTM_SIZE as height, otherwise count how large the actually visible main menu is.
 constant OPTM_DX           : natural := 28;
-constant OPTM_DY           : natural := 14;
+constant OPTM_DY           : natural := 16;
 
 -- Line numbers (counting from 0) are used in mega65.vhd as C_MENU_*: keep them in sync
 constant OPTM_ITEMS        : string :=
@@ -305,29 +313,31 @@ constant OPTM_ITEMS        : string :=
    "\n"                      &   --  1
    " Floppy 0: %s\n"         &   --  2
    " Floppy 1: %s\n"         &   --  3
-   "\n"                      &   --  4
+   " Hard disk 0: %s\n"      &   --  4
+   " Hard disk 1: %s\n"      &   --  5
+   "\n"                      &   --  6
 
-   " HDMI: %s\n"             &   --  5  HDMI submenu
-   " HDMI Settings\n"        &   --  6
-   "\n"                      &   --  7
-   " 720p 50 Hz 16:9\n"      &   --  8
-   " 720p 60 Hz 16:9\n"      &   --  9
-   " 576p 50 Hz 4:3\n"       &   -- 10
-   " 576p 50 Hz 5:4\n"       &   -- 11
-   " 640x480 60 Hz\n"        &   -- 12
-   " 720x480 59.94 Hz\n"     &   -- 13
-   " 800x600 60 Hz\n"        &   -- 14
-   "\n"                      &   -- 15
-   " Back to main menu\n"    &   -- 16
-
+   " HDMI: %s\n"             &   --  7  HDMI submenu
+   " HDMI Settings\n"        &   --  8
+   "\n"                      &   --  9
+   " 720p 50 Hz 16:9\n"      &   -- 10
+   " 720p 60 Hz 16:9\n"      &   -- 11
+   " 576p 50 Hz 4:3\n"       &   -- 12
+   " 576p 50 Hz 5:4\n"       &   -- 13
+   " 640x480 60 Hz\n"        &   -- 14
+   " 720x480 59.94 Hz\n"     &   -- 15
+   " 800x600 60 Hz\n"        &   -- 16
    "\n"                      &   -- 17
-   " HDMI: CRT emulation\n"  &   -- 18
-   " HDMI: Zoom-in\n"        &   -- 19
-   " Audio improvements\n"   &   -- 20
-   "\n"                      &   -- 21
-   " About & Help\n"         &   -- 22
+   " Back to main menu\n"    &   -- 18
+
+   "\n"                      &   -- 19
+   " HDMI: CRT emulation\n"  &   -- 20
+   " HDMI: Zoom-in\n"        &   -- 21
+   " Audio improvements\n"   &   -- 22
    "\n"                      &   -- 23
-   " Close Menu\n";              -- 24
+   " About & Help\n"         &   -- 24
+   "\n"                      &   -- 25
+   " Close Menu\n";              -- 26
 
 constant OPTM_G_FLOPPY0    : integer := 1;
 constant OPTM_G_FLOPPY1    : integer := 2;
@@ -336,6 +346,8 @@ constant OPTM_G_CRT        : integer := 4;
 constant OPTM_G_Zoom       : integer := 5;
 constant OPTM_G_Audio      : integer := 6;
 constant OPTM_G_ABOUT      : integer := 7;
+constant OPTM_G_HDD0       : integer := 8;
+constant OPTM_G_HDD1       : integer := 9;
 
 -- !!! DO NOT TOUCH !!!
 type OPTM_GTYPE is array (0 to OPTM_SIZE - 1) of integer range 0 to 2**OPTM_GTC- 1;
@@ -344,6 +356,8 @@ constant OPTM_GROUPS       : OPTM_GTYPE := ( OPTM_G_TEXT + OPTM_G_HEADLINE,     
                                              OPTM_G_LINE,                              -- Line
                                              OPTM_G_FLOPPY0 + OPTM_G_MOUNT_DRV + OPTM_G_START, -- Floppy 0 (drive 0)
                                              OPTM_G_FLOPPY1 + OPTM_G_MOUNT_DRV,        -- Floppy 1 (drive 1)
+                                             OPTM_G_HDD0    + OPTM_G_MOUNT_DRV,        -- Hard disk 0 (drive 2)
+                                             OPTM_G_HDD1    + OPTM_G_MOUNT_DRV,        -- Hard disk 1 (drive 3)
                                              OPTM_G_LINE,                              -- Line
 
                                              OPTM_G_SUBMENU,                           -- HDMI submenu block: START: "HDMI: %s"

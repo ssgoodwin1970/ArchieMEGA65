@@ -88,6 +88,14 @@ module archie_main
    output     [15:0] sd_buff_din_o,
    input             sd_buff_wr_i,
 
+   // IDE hard disks: ide.v management port (clk_sys), serviced by archie_hdd.v
+   output      [2:0] ide_req_o,
+   input       [4:0] ide_address_i,
+   input             ide_write_i,
+   input      [15:0] ide_writedata_i,
+   input             ide_read_i,
+   output     [15:0] ide_readdata_o,
+
    output            fdd_led_o,
    output            hdd_led_o,
 
@@ -177,6 +185,9 @@ wire        kbd_out_strobe, kbd_in_strobe;
 reg         ce_vid;
 reg         ce_aud;
 
+wire [5:0] ide_req_full;
+assign ide_req_o = ide_req_full[2:0];
+
 archimedes_top #(42000000) ARCHIMEDES
 (
    .CLKCPU_I          ( clk_sys             ),
@@ -237,13 +248,13 @@ archimedes_top #(42000000) ARCHIMEDES
    .sd_buff_din       ( sd_buff_din_o       ),
    .sd_buff_wr        ( sd_buff_wr_i        ),
 
-   // IDE: not connected yet (phase 6)
-   .ide_req           (                     ),
-   .ide_address       ( 5'd0                ),
-   .ide_write         ( 1'b0                ),
-   .ide_writedata     ( 16'd0               ),
-   .ide_read          ( 1'b0                ),
-   .ide_readdata      (                     ),
+   // IDE: the M2M side (archie_hdd.v in mega65.vhd) replaces the MiSTer HPS
+   .ide_req           ( ide_req_full        ),
+   .ide_address       ( ide_address_i       ),
+   .ide_write         ( ide_write_i         ),
+   .ide_writedata     ( ide_writedata_i     ),
+   .ide_read          ( ide_read_i          ),
+   .ide_readdata      ( ide_readdata_o      ),
 
    // Keyboard controller (archie_kbd.v): reset handshake now, keys in phase 3
    .KBD_OUT_DATA      ( kbd_out_data        ),

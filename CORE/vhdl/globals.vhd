@@ -86,6 +86,7 @@ constant C_DEV_ARCHIE_ROM     : std_logic_vector(15 downto 0) := x"0100";     --
 constant C_DEV_ARCHIE_VD      : std_logic_vector(15 downto 0) := x"0101";     -- vdrives.vhd (floppy drives 0 and 1)
 constant C_DEV_ARCHIE_FD0     : std_logic_vector(15 downto 0) := x"0102";     -- mount buffer floppy 0 (HyperRAM); must be even
 constant C_DEV_ARCHIE_FD1     : std_logic_vector(15 downto 0) := x"0103";     -- mount buffer floppy 1 (HyperRAM); must be FD0 + 1
+constant C_DEV_ARCHIE_HDD     : std_logic_vector(15 downto 0) := x"0104";     -- IDE hard disks: sector port (archie_hdd.v)
 
 -- Virtual drive management system (handled by vdrives.vhd and the firmware)
 -- If you are not using virtual drives, make sure that:
@@ -95,10 +96,15 @@ constant C_DEV_ARCHIE_FD1     : std_logic_vector(15 downto 0) := x"0103";     --
 -- Otherwise make sure that you wire C_VD_DEVICE in the qnice_ramrom_devices process and that you
 -- have as many appropriately sized RAM buffers for disk images as you have drives
 type vd_buf_array is array(natural range <>) of std_logic_vector;
-constant C_VDNUM              : natural := 2;                                          -- amount of virtual drives; maximum is 15
+constant C_VDNUM              : natural := 4;                                          -- 0/1 = floppies, 2/3 = hard disks; maximum is 15
 constant C_VD_DEVICE          : std_logic_vector(15 downto 0) := C_DEV_ARCHIE_VD;      -- device number of vdrives.vhd device
+-- The hard disks are not copied into a buffer: the firmware (m2m-rom.asm) reads the .hdf
+-- sectors straight from the SD card, so their "buffer" is the sector port, which the
+-- shell only selects and never writes during the (empty) image load.
 constant C_VD_BUFFER          : vd_buf_array := (  C_DEV_ARCHIE_FD0,
                                                    C_DEV_ARCHIE_FD1,
+                                                   C_DEV_ARCHIE_HDD,
+                                                   C_DEV_ARCHIE_HDD,
                                                    x"EEEE");                           -- Always finish the array using x"EEEE"
 
 ----------------------------------------------------------------------------------------------------------

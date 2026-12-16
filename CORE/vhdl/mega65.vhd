@@ -280,23 +280,23 @@ signal main_drive_led_col     : std_logic_vector(23 downto 0);
 -- Options menu items (line numbers in config.vhd's OPTM_ITEMS, counting from 0)
 ---------------------------------------------------------------------------------------------
 
-constant C_MENU_HDMI_16_9_50   : natural := 8;
-constant C_MENU_HDMI_16_9_60   : natural := 9;
-constant C_MENU_HDMI_4_3_50    : natural := 10;
-constant C_MENU_HDMI_5_4_50    : natural := 11;
-constant C_MENU_HDMI_640_60    : natural := 12;
-constant C_MENU_HDMI_720_5994  : natural := 13;
-constant C_MENU_SVGA_800_60    : natural := 14;
-constant C_MENU_CRT_EMULATION  : natural := 18;
-constant C_MENU_HDMI_ZOOM      : natural := 19;
-constant C_MENU_IMPROVE_AUDIO  : natural := 20;
+constant C_MENU_HDMI_16_9_50   : natural := 10;
+constant C_MENU_HDMI_16_9_60   : natural := 11;
+constant C_MENU_HDMI_4_3_50    : natural := 12;
+constant C_MENU_HDMI_5_4_50    : natural := 13;
+constant C_MENU_HDMI_640_60    : natural := 14;
+constant C_MENU_HDMI_720_5994  : natural := 15;
+constant C_MENU_SVGA_800_60    : natural := 16;
+constant C_MENU_CRT_EMULATION  : natural := 20;
+constant C_MENU_HDMI_ZOOM      : natural := 21;
+constant C_MENU_IMPROVE_AUDIO  : natural := 22;
 
 ---------------------------------------------------------------------------------------------
 -- Floppy drives
 ---------------------------------------------------------------------------------------------
 
 -- main clock domain: fdc1772 <-> archie_sd_bridge
-signal main_img_mounted       : std_logic_vector(1 downto 0);
+signal main_img_mounted       : std_logic_vector(C_VDNUM - 1 downto 0);   -- 0/1 floppies, 2/3 hard disks
 signal main_img_readonly      : std_logic;
 signal main_img_size          : std_logic_vector(31 downto 0);
 signal main_sd_lba            : std_logic_vector(31 downto 0);
@@ -326,6 +326,17 @@ signal qnice_sd_buff_addr     : std_logic_vector(13 downto 0);
 signal qnice_sd_buff_dout     : std_logic_vector(7 downto 0);
 signal qnice_sd_buff_din      : vd_vec_array(C_VDNUM - 1 downto 0)(7 downto 0);
 signal qnice_sd_buff_wr       : std_logic;
+
+-- IDE hard disks (archie_hdd.v): ide.v management port (main clock domain) and the
+-- sector port that the firmware serves from the SD card (QNICE clock domain)
+signal main_ide_req           : std_logic_vector(2 downto 0);
+signal main_ide_address       : std_logic_vector(4 downto 0);
+signal main_ide_write         : std_logic;
+signal main_ide_writedata     : std_logic_vector(15 downto 0);
+signal main_ide_read          : std_logic;
+signal main_ide_readdata      : std_logic_vector(15 downto 0);
+signal qnice_hdd_ce           : std_logic;
+signal qnice_hdd_data         : std_logic_vector(15 downto 0);
 
 -- QNICE clock domain: disk image mount buffers (in HyperRAM, see C_HMAP_FDBUF)
 signal qnice_fdbuf_cs         : std_logic;
@@ -387,6 +398,28 @@ component archie_sd_bridge is
       vd_buff_din_o     : out std_logic_vector(7 downto 0)
    );
 end component archie_sd_bridge;
+
+component archie_hdd is
+   port (
+      clk_sys           : in  std_logic;
+      rst_sys           : in  std_logic;
+      img_mounted_i     : in  std_logic_vector(1 downto 0);
+      img_size_i        : in  std_logic_vector(31 downto 0);
+      ide_req_i         : in  std_logic_vector(2 downto 0);
+      ide_address_o     : out std_logic_vector(4 downto 0);
+      ide_write_o       : out std_logic;
+      ide_writedata_o   : out std_logic_vector(15 downto 0);
+      ide_read_o        : out std_logic;
+      ide_readdata_i    : in  std_logic_vector(15 downto 0);
+      busy_o            : out std_logic;
+      clk_q             : in  std_logic;
+      q_ce_i            : in  std_logic;
+      q_we_i            : in  std_logic;
+      q_addr_i          : in  std_logic_vector(11 downto 0);
+      q_data_i          : in  std_logic_vector(15 downto 0);
+      q_data_o          : out std_logic_vector(15 downto 0)
+   );
+end component archie_hdd;
 
 begin
 
@@ -530,7 +563,7 @@ begin
          avm_readdatavalid_i  => main_avm_readdatavalid,
          avm_waitrequest_i    => main_avm_waitrequest,
 
-         img_mounted_i        => main_img_mounted,
+         img_mounted_i        => main_img_mounted(1 downto 0),
          img_size_i           => main_img_size,
          img_wp_i             => main_img_readonly,
          sd_lba_o             => main_sd_lba,
@@ -541,6 +574,13 @@ begin
          sd_buff_dout_i       => main_sd_buff_dout,
          sd_buff_din_o        => main_sd_buff_din,
          sd_buff_wr_i         => main_sd_buff_wr,
+
+         ide_req_o            => main_ide_req,
+         ide_address_i        => main_ide_address,
+         ide_write_i          => main_ide_write,
+         ide_writedata_i      => main_ide_writedata,
+         ide_read_i           => main_ide_read,
+         ide_readdata_o       => main_ide_readdata,
 
          drive_led_o          => main_drive_led,
          drive_led_col_o      => main_drive_led_col
@@ -726,6 +766,7 @@ begin
       qnice_vd_ce          <= '0';
       qnice_vd_we          <= '0';
       qnice_fdbuf_cs       <= '0';
+      qnice_hdd_ce         <= '0';
 
       case qnice_dev_id_i is
 
@@ -743,6 +784,13 @@ begin
                qnice_dev_data_o  <= x"00" & qnice_fdbuf_readdata(15 downto 8);
             else
                qnice_dev_data_o  <= x"00" & qnice_fdbuf_readdata(7 downto 0);
+            end if;
+
+         -- IDE hard disks: sector port (archie_hdd.v), 4k window 0 only
+         when C_DEV_ARCHIE_HDD =>
+            if qnice_dev_addr_i(27 downto 12) = x"0000" then
+               qnice_hdd_ce      <= qnice_dev_ce_i;
+               qnice_dev_data_o  <= qnice_hdd_data;
             end if;
 
          -- RISC OS ROM loader: write-only byte stream (see i_qnice2rom below)
@@ -880,13 +928,21 @@ begin
          qnice_we_i        => qnice_vd_we
       ); -- i_vdrives
 
+   -- Drives 0/1 (floppies) go through archie_sd_bridge. Drives 2/3 (hard disks) only use
+   -- vdrives for the mount strobes: their sectors go through archie_hdd's own port.
    gen_vd_wiring : for i in 0 to C_VDNUM - 1 generate
       qnice_sd_lba(i)      <= qnice_br_lba;
       qnice_sd_blk_cnt(i)  <= (others => '0');                  -- one 512-byte block per request
-      qnice_sd_rd(i)       <= qnice_br_rd(i);
-      qnice_sd_wr(i)       <= qnice_br_wr(i);
-      qnice_br_ack(i)      <= qnice_sd_ack(i);
       qnice_sd_buff_din(i) <= qnice_br_din;
+      gen_fd : if i < 2 generate
+         qnice_sd_rd(i)    <= qnice_br_rd(i);
+         qnice_sd_wr(i)    <= qnice_br_wr(i);
+         qnice_br_ack(i)   <= qnice_sd_ack(i);
+      end generate gen_fd;
+      gen_hd : if i >= 2 generate
+         qnice_sd_rd(i)    <= '0';
+         qnice_sd_wr(i)    <= '0';
+      end generate gen_hd;
    end generate gen_vd_wiring;
 
    i_sd_bridge : archie_sd_bridge
@@ -912,6 +968,32 @@ begin
          vd_buff_wr_i      => qnice_sd_buff_wr,
          vd_buff_din_o     => qnice_br_din
       ); -- i_sd_bridge
+
+   ---------------------------------------------------------------------------------------
+   -- IDE hard disks: archie_hdd.v plays the MiSTer HPS for ide.v and asks the firmware for
+   -- one 512-byte sector at a time; the firmware reads the .hdf straight from the SD card.
+   ---------------------------------------------------------------------------------------
+
+   i_hdd : archie_hdd
+      port map (
+         clk_sys           => main_clk,
+         rst_sys           => main_rst,
+         img_mounted_i     => main_img_mounted(3 downto 2),
+         img_size_i        => main_img_size,
+         ide_req_i         => main_ide_req,
+         ide_address_o     => main_ide_address,
+         ide_write_o       => main_ide_write,
+         ide_writedata_o   => main_ide_writedata,
+         ide_read_o        => main_ide_read,
+         ide_readdata_i    => main_ide_readdata,
+         busy_o            => open,
+         clk_q             => qnice_clk_i,
+         q_ce_i            => qnice_hdd_ce,
+         q_we_i            => qnice_dev_we_i,
+         q_addr_i          => qnice_dev_addr_i(11 downto 0),
+         q_data_i          => qnice_dev_data_i,
+         q_data_o          => qnice_hdd_data
+      ); -- i_hdd
 
    ---------------------------------------------------------------------------------------
    -- Disk image mount buffers in HyperRAM

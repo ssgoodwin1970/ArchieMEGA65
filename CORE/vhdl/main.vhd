@@ -97,6 +97,14 @@ entity main is
       sd_buff_din_o           : out std_logic_vector(15 downto 0);
       sd_buff_wr_i            : in  std_logic;
 
+      -- IDE hard disks: ide.v management port (main clock domain), see archie_hdd.v
+      ide_req_o               : out std_logic_vector(2 downto 0);
+      ide_address_i           : in  std_logic_vector(4 downto 0);
+      ide_write_i             : in  std_logic;
+      ide_writedata_i         : in  std_logic_vector(15 downto 0);
+      ide_read_i              : in  std_logic;
+      ide_readdata_o          : out std_logic_vector(15 downto 0);
+
       drive_led_o             : out std_logic;
       drive_led_col_o         : out std_logic_vector(23 downto 0)
    );
@@ -150,6 +158,12 @@ component archie_main is
       sd_buff_dout_i       : in  std_logic_vector(15 downto 0);
       sd_buff_din_o        : out std_logic_vector(15 downto 0);
       sd_buff_wr_i         : in  std_logic;
+      ide_req_o            : out std_logic_vector(2 downto 0);
+      ide_address_i        : in  std_logic_vector(4 downto 0);
+      ide_write_i          : in  std_logic;
+      ide_writedata_i      : in  std_logic_vector(15 downto 0);
+      ide_read_i           : in  std_logic;
+      ide_readdata_o       : out std_logic_vector(15 downto 0);
       fdd_led_o            : out std_logic;
       hdd_led_o            : out std_logic;
       dbg_rom_loaded_o     : out std_logic;
@@ -218,6 +232,12 @@ begin
          sd_buff_dout_i       => sd_buff_dout_i,
          sd_buff_din_o        => sd_buff_din_o,
          sd_buff_wr_i         => sd_buff_wr_i,
+         ide_req_o            => ide_req_o,
+         ide_address_i        => ide_address_i,
+         ide_write_i          => ide_write_i,
+         ide_writedata_i      => ide_writedata_i,
+         ide_read_i           => ide_read_i,
+         ide_readdata_o       => ide_readdata_o,
          fdd_led_o            => fdd_led,
          hdd_led_o            => hdd_led,
          dbg_rom_loaded_o     => dbg_rom,

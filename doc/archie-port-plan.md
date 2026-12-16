@@ -87,10 +87,11 @@ the core window grows to 6 MB and we go to the full 4 MB of RAM.
   - Simulation smoke test: `CORE/sim/run_tb.sh` (needs iverilog) - CPU runs code from ROM and
     reads/writes RAM through the bridge.
 - [ ] Keyboard controller (phase 3) - keyboard input is tied off for now.
-- [ ] Floppy, CMOS save, RTC, hard disks.
+- [x] Floppy drives, hard disks.
+- [ ] CMOS save, RTC.
 
 Known follow-ups:
-- `podule_ide.sv` loads `rtl/riscdevide_rom.hex` with a Quartus-relative path (IDE ROM; phase 6).
+- `podule_ide.sv` loaded `rtl/riscdevide_rom.hex` with a Quartus-relative path; now `archie_ide_rom.mem` (in `CORE/rtl`, added to the Vivado projects).
 - `fdc1772.sv` has `always begin` with no event list; fine in Quartus, check Vivado's view.
 
 Core changes (kept on branch `mega65` of ssgoodwin1970/Archie_MiSTer):
@@ -204,3 +205,24 @@ pin 9. NO SCROLL key now = Adjust.
 - Firmware hooks: browser shows only folders and .ADF; only 819200-byte images are accepted.
 - tools/build.sh now assembles the firmware itself and stops if that fails.
 Next: OS ROM choice in the menu; then hard disks straight from the SD card.
+
+## Hard disks straight from the SD card (stage 2 of disks)
+
+MiSTer `.hdf` images are far too big for the HyperRAM, so they stay on the SD card:
+
+- Menu: "Hard disk 0/1" are virtual drives 2 and 3 (`C_VDNUM = 4`). The Shell file browser
+  and mount strobes are reused; `PREP_LOAD_IMAGE` sends `.hdf` files to `HDD_PREP`
+  (`CORE/m2m-rom/hdd.asm`), which walks the FAT chain once and stores up to 48 contiguous
+  cluster runs (extents) per disk, then moves the read pointer to the end of the file so the
+  Shell copies nothing.
+- Hardware: `CORE/rtl/archie_hdd.v` plays the MiSTer ARM side of `ide.v` (the IDE "management"
+  port): it answers IDENTIFY, READ/WRITE (single and multiple), INIT DRIVE PARAMS etc., and asks
+  the firmware for one 512-byte sector at a time through device `C_DEV_ARCHIE_HDD` (0x0104).
+- Firmware: `CORE_HANDLE_IO` (called from the Shell main loop) maps the image sector to an SD
+  block via the extent table and reads/writes that block raw. The FAT32 library shares the SD
+  controller buffer, so before each raw access the library's dirty sector is flushed and the
+  buffer is marked as owned by nobody.
+- Tests: `CORE/sim/tb_archie_hdd.v` (archie_hdd.v + real ide.v, CHS/LBA, multi-sector, errors)
+  and `CORE/sim/hddfw` (runs the real hdd.asm in the QNICE emulator on a FAT32 image with an
+  8-piece fragmented .hdf; checks every extent boundary, out-of-range sectors, a raw write, and
+  that the FAT32 library still reads/writes its own file correctly in between).

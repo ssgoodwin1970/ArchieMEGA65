@@ -89,6 +89,9 @@ FILTER_FILES    INCRB
                 MOVE    ARC_IMGFILE_ADF, R9     ; ".ADF" disk image?
                 RSUB    M2M$CHK_EXT, 1
                 RBRA    _FFILES_SHOW, C         ; yes: show it
+                MOVE    ARC_IMGFILE_HDF, R9     ; ".HDF" hard disk image?
+                RSUB    M2M$CHK_EXT, 1
+                RBRA    _FFILES_SHOW, C         ; yes: show it
 
                 MOVE    1, R8                   ; no: filter it
                 RBRA    _FFILES_RET, 1
@@ -115,6 +118,15 @@ _FFILES_RET     MOVE    R0, R9
 ;   R9: image type if R8=0, otherwise 0 or optional ptr to  error msg string
 PREP_LOAD_IMAGE INCRB
 
+                ; Hard disks (virtual drives 2 and 3) are served directly
+                ; from the SD card, see hdd.asm
+                MOVE    HNDL_VD_FILES, R0
+                ADD     2, R0
+                CMP     @R0++, R8               ; hard disk 0?
+                RBRA    _PREP_LI_HD0, Z
+                CMP     @R0, R8                 ; hard disk 1?
+                RBRA    _PREP_LI_HD1, Z
+
                 ; Disk images: only 800K Archimedes floppies (819200 bytes)
                 ; fit into the 1 MB mount buffer per drive
                 MOVE    R8, R0
@@ -135,6 +147,12 @@ PREP_LOAD_IMAGE INCRB
 
 _PREP_LI_BAD    MOVE    1, R8                   ; error
                 MOVE    WRN_WRONG_ADF, R9       ; error message
+                RBRA    _PREP_LI_RET, 1
+
+_PREP_LI_HD0    XOR     R9, R9
+                RBRA    _PREP_LI_HD, 1
+_PREP_LI_HD1    MOVE    1, R9
+_PREP_LI_HD     RSUB    HDD_PREP, 1             ; R8/R9: result
 
 _PREP_LI_RET    DECRB
                 RET
@@ -155,6 +173,7 @@ _PREP_LI_RET    DECRB
 ;   R8: 0=OK, else pointer to string with error message
 ;   R9: 0=OK, else error code
 PREP_START      INCRB
+                RSUB    HDD_INIT, 1             ; no hard disk images yet
                 XOR     R8, R8
                 XOR     R9, R9
                 DECRB
@@ -223,6 +242,7 @@ CUSTOM_MSG      XOR     R8, R8
 ; Add your core specific constants and strings here
 
 ARC_IMGFILE_ADF .ASCII_W ".ADF"
+ARC_IMGFILE_HDF .ASCII_W ".HDF"
 ARC_ADF_SIZE_L  .EQU 0x8000                     ; 819200 = 0x000C8000 bytes
 ARC_ADF_SIZE_H  .EQU 0x000C
 
@@ -232,6 +252,9 @@ WRN_WRONG_ADF   .ASCII_P "\n\nOnly 800K Archimedes floppy images are\n"
                 .ASCII_W "\n\nPress SPACE to continue.\n"
 
 ; This needs to be the last thing before the "Variables" sections starts
+; IDE hard disks
+#include "hdd.asm"
+
 END_OF_ROM      .DW 0
 
 ; ----------------------------------------------------------------------------
@@ -248,6 +271,7 @@ END_OF_ROM      .DW 0
 
 ; M2M Shell variables (only include, if you included "shell.asm" above)
 #include "../../M2M/rom/shell_vars.asm"
+#include "hdd_vars.asm"
 
 ; ----------------------------------------------------------------------------
 ; Heap and Stack: Need to be located in RAM after the variables
@@ -273,7 +297,9 @@ HEAP            .BLOCK 1
 ; it comes to folders with a lot of files
 #else
 
-HEAP_SIZE       .EQU 28672                      ; 29696 - 1024 = 28672
+HEAP_SIZE       .EQU 28160                      ; 29184 - 1024 = 28160
+                                                ; (512 words less than the
+                                                ; template: hdd_vars.asm)
 HEAP            .BLOCK 1
 
 ; The monitor variables use 22 words, round to 32 for being safe and subtract
