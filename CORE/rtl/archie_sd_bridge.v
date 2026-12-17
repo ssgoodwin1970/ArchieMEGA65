@@ -40,7 +40,9 @@ module archie_sd_bridge
    input      [13:0] vd_buff_addr_i,
    input       [7:0] vd_buff_dout_i,
    input             vd_buff_wr_i,
-   output      [7:0] vd_buff_din_o
+   output      [7:0] vd_buff_din_o,
+
+   output            waitq_o            // clk_sys: a block request is waiting for the QNICE firmware
 );
 
 ///////////////////////////////////////////////////////////////////////////////
@@ -172,6 +174,8 @@ always @(posedge clk_sys) begin
       fdc_ack_o <= 1'b0;
    end
 end
+
+assign waitq_o = (state == S_WAITQ);
 
 // S_COPYIN reads the transfer RAM one address ahead: m_q holds word cnt-1
 // when cnt is presented. The first read (word 0) is started in S_WAITQ.

@@ -43,7 +43,7 @@ module archie_hdd
    output reg        ide_read_o,
    input      [15:0] ide_readdata_i,
 
-   output            busy_o,            // drive activity (LED)
+   output            busy_o,            // a sector request is waiting for the QNICE firmware
 
    // QNICE side (clk_q)
    input             clk_q,
@@ -127,21 +127,24 @@ wire q_idle = (done_sync[2] == req_tgl);
 
 reg  [1:0] present = 2'b00;
 reg [31:0] total   [0:1];               // sectors
-reg [15:0] cyl0    [0:1];               // mount geometry (IDENTIFY): 16 heads, 256 spt
+reg [15:0] cyl0    [0:1];               // mount geometry (IDENTIFY), ide.cpp calc_geometry()
+reg  [4:0] gheads  [0:1];
+reg  [7:0] gspt    [0:1];
 reg  [4:0] heads   [0:1];               // current geometry (INIT DEVICE PARAMETERS)
 reg  [8:0] spt     [0:1];
 reg [15:0] cyls    [0:1];
 reg  [5:0] spb     [0:1];               // sectors per block (SET MULTIPLE)
 reg        mount_pend = 1'b1;           // push `present` into ide.v
+reg  [1:0] geo_pend   = 2'b00;          // work out the mount geometry
 
 integer i;
 initial begin
    for (i = 0; i < 2; i = i + 1) begin
       total[i] = 0; cyl0[i] = 0; heads[i] = 16; spt[i] = 256; cyls[i] = 0; spb[i] = 16;
+      gheads[i] = 16; gspt[i] = 255;
    end
 end
 
-wire [22:0] mnt_cyl = img_size_i[31:21];     // (size / 512) / 4096
 
 ///////////////////////////////////////////////////////////////////////////////
 // Task file shadow (ide.cpp ide->regs)
@@ -159,15 +162,15 @@ wire [5:0] cur_spb = spb[r_drv];
 wire [7:0] get_cnt = (r_sc == 8'd0 || r_sc > {2'b00, cur_spb}) ? {2'b00, cur_spb} : r_sc;
 
 // IDENTIFY data (ide.cpp ide_img_set, built from the mount geometry)
-function [15:0] id_word(input [7:0] n, input [15:0] c0, input [31:0] tot);
+function [15:0] id_word(input [7:0] n, input [15:0] c0, input [4:0] gh, input [7:0] gs, input [31:0] tot);
    begin
       case (n)
          8'd0:   id_word = 16'h0040;
          8'd1:   id_word = c0;
-         8'd3:   id_word = 16'd16;
-         8'd4:   id_word = 16'h0000;              // (uint16_t)(512 * 256)
+         8'd3:   id_word = {11'd0, gh};
+         8'd4:   id_word = {gs[6:0], 9'd0};       // (uint16_t)(512 * spt)
          8'd5:   id_word = 16'd512;
-         8'd6:   id_word = 16'd256;
+         8'd6:   id_word = {8'd0, gs};
          8'd10:  id_word = 16'h414F;              // "AO"
          8'd11:  id_word = 16'h4844;              // "HD"
          8'd12:  id_word = 16'h3030;
@@ -184,8 +187,8 @@ function [15:0] id_word(input [7:0] n, input [15:0] c0, input [31:0] tot);
          8'd52:  id_word = 16'h0200;
          8'd53:  id_word = 16'h0007;
          8'd54:  id_word = c0;
-         8'd55:  id_word = 16'd16;
-         8'd56:  id_word = 16'd256;
+         8'd55:  id_word = {11'd0, gh};
+         8'd56:  id_word = {8'd0, gs};
          8'd57:  id_word = tot[15:0];
          8'd58:  id_word = tot[31:16];
          8'd59:  id_word = 16'h0110;
@@ -253,7 +256,9 @@ localparam [5:0]
    S_MG_RD1   = 6'd36,  // management port read
    S_MG_RD2   = 6'd37,
    S_MG_RD3   = 6'd38,
-   S_NODATA   = 6'd39;
+   S_NODATA   = 6'd39,
+   S_GEO      = 6'd40,  // mount geometry: try heads * spt
+   S_GEO2     = 6'd41;
 
 localparam [1:0] M_NONE = 2'd0, M_RD = 2'd1, M_WR = 2'd2;
 
@@ -284,7 +289,15 @@ wire [13:0] dv_trial = {dv_r, dv_q[31]} - {1'b0, dv_d};
 
 reg [31:0] put_q;           // put_lba: cylinder quotient
 
-assign busy_o = (mode != M_NONE) | ~q_idle;
+// mount geometry search (ide.cpp calc_geometry)
+reg        geo_drv;
+reg  [1:0] geo_si;          // spt 63 / 127 / 255
+reg  [4:0] geo_h;           // heads 4..16
+wire [7:0] geo_spt = (geo_si == 2'd0) ? 8'd63 : (geo_si == 2'd1) ? 8'd127 : 8'd255;
+wire       geo_ok  = (total[geo_drv] <= 32'd1048576) ? (dv_q <= 32'd1023)
+                   : ((dv_q < 32'd16383) || (dv_q < 32'd32767 && geo_h >= 5'd5) || (dv_q <= 32'd65536));
+
+assign busy_o = ~q_idle;
 
 wire [12:0] cur_hspt = heads[r_drv] * spt[r_drv];
 wire [31:0] xlba_m1  = xlba - 1'd1;
@@ -301,7 +314,12 @@ always @(posedge clk_sys) begin
 
    // ------------------------------------------------------------------------
    S_IDLE: begin
-      if (mount_pend) begin
+      if (|geo_pend) begin
+         geo_drv <= ~geo_pend[0];
+         geo_si  <= 2'd0;
+         geo_h   <= 5'd4;
+         state   <= S_GEO;
+      end else if (mount_pend) begin
          mount_pend      <= 1'b0;
          ide_address_o   <= 5'd6;              // present / use_wait (ide_reg_set(6, ..))
          ide_writedata_o <= {6'd0, 1'b1, 1'b0, 1'b1, 1'b0, 1'b0, present[1], 1'b1, 1'b0, 1'b0, present[0]};
@@ -513,7 +531,7 @@ always @(posedge clk_sys) begin
          state    <= S_SR;
       end else begin
          ide_address_o   <= 5'd15;
-         ide_writedata_o <= id_word(widx[7:0], cyl0[r_drv], total[r_drv]);
+         ide_writedata_o <= id_word(widx[7:0], cyl0[r_drv], gheads[r_drv], gspt[r_drv], total[r_drv]);
          ide_write_o     <= 1'b1;
          ret_mg          <= S_ID_NX;
          state           <= S_MG_WR1;
@@ -702,6 +720,38 @@ always @(posedge clk_sys) begin
    end
 
    // ------------------------------------------------------------------------
+   // mount geometry: the first heads (4..16) per spt (63, 127, 255) whose
+   // cylinder count is small enough, as Main_MiSTer ide.cpp calc_geometry()
+   S_GEO: begin
+      dv_q    <= total[geo_drv];
+      dv_d    <= geo_h * geo_spt;
+      dv_r    <= 13'd0;
+      dv_n    <= 6'd0;
+      ret_div <= S_GEO2;
+      state   <= S_DIV;
+   end
+
+   S_GEO2: begin
+      if (geo_ok || (geo_h == 5'd16 && geo_si == 2'd2)) begin
+         gheads[geo_drv]   <= geo_h;
+         gspt[geo_drv]     <= geo_spt;
+         heads[geo_drv]    <= geo_h;
+         spt[geo_drv]      <= {1'b0, geo_spt};
+         cyl0[geo_drv]     <= (|dv_q[31:16]) ? 16'hFFFF : dv_q[15:0];
+         cyls[geo_drv]     <= (|dv_q[31:16]) ? 16'hFFFF : dv_q[15:0];
+         geo_pend[geo_drv] <= 1'b0;
+         state             <= S_IDLE;
+      end else if (geo_h == 5'd16) begin
+         geo_h  <= 5'd4;
+         geo_si <= geo_si + 1'd1;
+         state  <= S_GEO;
+      end else begin
+         geo_h  <= geo_h + 1'd1;
+         state  <= S_GEO;
+      end
+   end
+
+   // ------------------------------------------------------------------------
    // restoring divider: dv_q / dv_d -> quotient dv_q, remainder dv_r
    S_DIV: begin
       if (dv_n == 6'd32) state <= ret_div;
@@ -726,11 +776,8 @@ always @(posedge clk_sys) begin
       if (img_mounted_i[i]) begin
          present[i] <= (img_size_i != 32'd0);
          total[i]   <= {9'd0, img_size_i[31:9]};
-         cyl0[i]    <= (|mnt_cyl[22:16]) ? 16'hFFFF : mnt_cyl[15:0];
-         cyls[i]    <= (|mnt_cyl[22:16]) ? 16'hFFFF : mnt_cyl[15:0];
-         heads[i]   <= 5'd16;
-         spt[i]     <= 9'd256;
          spb[i]     <= 6'd16;
+         geo_pend[i] <= (img_size_i != 32'd0);
          mount_pend <= 1'b1;
       end
    end

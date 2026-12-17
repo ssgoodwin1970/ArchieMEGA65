@@ -266,6 +266,8 @@ signal hr_avm_waitrequest     : std_logic;
 signal hr_core_address16      : std_logic_vector(20 downto 0);
 
 signal main_drive_led         : std_logic;
+signal main_fd_waitq          : std_logic;                                 -- floppy block waits for the QNICE firmware
+signal main_hd_waitq          : std_logic;                                 -- hard disk sector waits for the QNICE firmware
 signal main_drive_led_col     : std_logic_vector(23 downto 0);
 
 ---------------------------------------------------------------------------------------------
@@ -395,7 +397,8 @@ component archie_sd_bridge is
       vd_buff_addr_i    : in  std_logic_vector(13 downto 0);
       vd_buff_dout_i    : in  std_logic_vector(7 downto 0);
       vd_buff_wr_i      : in  std_logic;
-      vd_buff_din_o     : out std_logic_vector(7 downto 0)
+      vd_buff_din_o     : out std_logic_vector(7 downto 0);
+      waitq_o           : out std_logic
    );
 end component archie_sd_bridge;
 
@@ -887,8 +890,11 @@ begin
    -- archie_sd_bridge.v turns this into the 16-bit block interface fdc1772 expects.
    ---------------------------------------------------------------------------------------
 
-   main_drive_led_o     <= main_drive_led;
-   main_drive_led_col_o <= main_drive_led_col;
+   -- Drive LED white: the Archie waits for the QNICE firmware to deliver a floppy block or a
+   -- hard disk sector. A short flash is normal; white that stays on means the firmware does
+   -- not serve the request (bring-up diagnostic).
+   main_drive_led_o     <= main_drive_led or main_fd_waitq or main_hd_waitq;
+   main_drive_led_col_o <= x"FFFFFF" when (main_fd_waitq or main_hd_waitq) = '1' else main_drive_led_col;
 
    i_vdrives : entity work.vdrives
       generic map (
@@ -966,7 +972,8 @@ begin
          vd_buff_addr_i    => qnice_sd_buff_addr,
          vd_buff_dout_i    => qnice_sd_buff_dout,
          vd_buff_wr_i      => qnice_sd_buff_wr,
-         vd_buff_din_o     => qnice_br_din
+         vd_buff_din_o     => qnice_br_din,
+         waitq_o           => main_fd_waitq
       ); -- i_sd_bridge
 
    ---------------------------------------------------------------------------------------
@@ -986,7 +993,7 @@ begin
          ide_writedata_o   => main_ide_writedata,
          ide_read_o        => main_ide_read,
          ide_readdata_i    => main_ide_readdata,
-         busy_o            => open,
+         busy_o            => main_hd_waitq,
          clk_q             => qnice_clk_i,
          q_ce_i            => qnice_hdd_ce,
          q_we_i            => qnice_dev_we_i,

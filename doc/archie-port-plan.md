@@ -226,3 +226,17 @@ MiSTer `.hdf` images are far too big for the HyperRAM, so they stay on the SD ca
   and `CORE/sim/hddfw` (runs the real hdd.asm in the QNICE emulator on a FAT32 image with an
   8-piece fragmented .hdf; checks every extent boundary, out-of-range sectors, a raw write, and
   that the FAT32 library still reads/writes its own file correctly in between).
+
+### First hardware test of the disks: nothing worked
+Floppies did nothing and IDEFS said "Bad drive" (side reset: hang). Fixes:
+- `fdc1772.sv` used `fd_any`, `fdn`, `fd_motor`, `step_in/out`, `data_in(_strobe)` before
+  declaring them. Tools that don't look ahead make implicit 1-bit nets: the virtual drive got
+  no select and no motor, never became ready, and every read stayed busy. Now declared first.
+  Test: `CORE/sim/disks/run_fdc.sh` (fdc1772 + archie_sd_bridge + vdrives model, no CPU,
+  drive 6x fast): reads track 0 / sector 1 byte for byte. `tb_archie_disks.v` is the same
+  with the real CPU but needs ~4 s of simulated time (too slow to be useful).
+- `archie_hdd.v`: IDENTIFY now reports the geometry Main_MiSTer's `calc_geometry()` picks
+  for a plain .hdf (spt 63/127/255, heads 4..16) instead of 16 heads x 256 sectors, which
+  does not fit the 8-bit sector register.
+- Drive LED white = the Archie waits for the QNICE firmware (floppy block or HDD sector).
+  A flash is normal; white that stays on means the firmware does not serve the request.

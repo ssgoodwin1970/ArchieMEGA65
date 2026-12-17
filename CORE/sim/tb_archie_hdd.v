@@ -235,8 +235,8 @@ initial begin
    check(s[3] && !s[0], "identify DRQ");
    for (w = 0; w < 256; w = w + 1) begin cpu_rd(0, rd); idw[w] = rd; end
    check(idw[0] == 16'h0040, "id word 0");
-   check(idw[1] == 16'd2, "id cylinders");
-   check(idw[3] == 16'd16 && idw[6] == 16'd256, "id heads/spt");
+   check(idw[1] == 16'd32, "id cylinders (ide.cpp calc_geometry: 32/4/63)");
+   check(idw[3] == 16'd4 && idw[6] == 16'd63 && idw[4] == 16'd32256, "id heads/spt");
    check(idw[60] == SECTORS && idw[61] == 0, "id lba28 total");
    check(idw[10] == 16'h414F && idw[27] == 16'h2020, "id strings");
    wait_ready(s);
