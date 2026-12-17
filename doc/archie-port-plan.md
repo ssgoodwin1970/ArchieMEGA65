@@ -240,3 +240,7 @@ Floppies did nothing and IDEFS said "Bad drive" (side reset: hang). Fixes:
   does not fit the 8-bit sector register.
 - Drive LED white = the Archie waits for the QNICE firmware (floppy block or HDD sector).
   A flash is normal; white that stays on means the firmware does not serve the request.
+- Default CMOS (`CORE/rtl/archie_cmos.mem`): IDEFSDiscs = 1 (logical &71, physical &B1), so
+  IDEFS looks for the hard disk without `*Configure`. CMOS is reset to these defaults at
+  every power-on (no persistence yet). Monitor type stays Super VGA (VduCMOS &85 = &91):
+  VGA would rule out the 800x600 modes 29-31.
