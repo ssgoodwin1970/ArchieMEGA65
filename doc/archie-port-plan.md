@@ -248,4 +248,8 @@ Floppies did nothing and IDEFS said "Bad drive" (side reset: hang). Fixes:
   physical &40..&FF + &10..&3E, at physical &3F). Fixed to &9E, in case RISC OS 3.1 wipes a
   CMOS with a bad checksum at power-on (IDEFSDiscs still read 0 on hardware).
 - Drive LED stays white for ~0.4 s after any IDE command, so a single command is visible.
-- Open: mode 31 (800x600, 36 MHz) shows static on hardware.
+- Hardware test: hard disk (MiSTer .hdf) and both floppies work. IDEFSDiscs default works
+  now that the checksum is right.
+- Default CMOS now: monitor type 0 (normal, sync auto, VduCMOS &81), mode 15 (WimpMode &C4).
+- Open: mode 31 (800x600, 36 MHz) shows static; VGA 256-colour mode (28) jiggles with small
+  artefacts. Probably VIDC DMA bandwidth at the higher pixel rates.
