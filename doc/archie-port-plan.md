@@ -244,3 +244,8 @@ Floppies did nothing and IDEFS said "Bad drive" (side reset: hang). Fixes:
   IDEFS looks for the hard disk without `*Configure`. CMOS is reset to these defaults at
   every power-on (no persistence yet). Monitor type stays Super VGA (VduCMOS &85 = &91):
   VGA would rule out the 800x600 modes 29-31.
+- The CMOS checksum inherited from MiSTer's cmos.mif was wrong (RISC OS ValChecksum: seed 1 +
+  physical &40..&FF + &10..&3E, at physical &3F). Fixed to &9E, in case RISC OS 3.1 wipes a
+  CMOS with a bad checksum at power-on (IDEFSDiscs still read 0 on hardware).
+- Drive LED stays white for ~0.4 s after any IDE command, so a single command is visible.
+- Open: mode 31 (800x600, 36 MHz) shows static on hardware.

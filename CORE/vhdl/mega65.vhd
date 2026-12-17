@@ -268,6 +268,7 @@ signal hr_core_address16      : std_logic_vector(20 downto 0);
 signal main_drive_led         : std_logic;
 signal main_fd_waitq          : std_logic;                                 -- floppy block waits for the QNICE firmware
 signal main_hd_waitq          : std_logic;                                 -- hard disk sector waits for the QNICE firmware
+signal main_ide_seen          : unsigned(23 downto 0) := (others => '0');  -- LED stretch after IDE activity
 signal main_drive_led_col     : std_logic_vector(23 downto 0);
 
 ---------------------------------------------------------------------------------------------
@@ -890,11 +891,23 @@ begin
    -- archie_sd_bridge.v turns this into the 16-bit block interface fdc1772 expects.
    ---------------------------------------------------------------------------------------
 
-   -- Drive LED white: the Archie waits for the QNICE firmware to deliver a floppy block or a
-   -- hard disk sector. A short flash is normal; white that stays on means the firmware does
-   -- not serve the request (bring-up diagnostic).
-   main_drive_led_o     <= main_drive_led or main_fd_waitq or main_hd_waitq;
-   main_drive_led_col_o <= x"FFFFFF" when (main_fd_waitq or main_hd_waitq) = '1' else main_drive_led_col;
+   -- Drive LED white (bring-up diagnostic): the Archie waits for the QNICE firmware to deliver
+   -- a floppy block or a hard disk sector, or the hard disk saw a command recently.
+   -- Any IDE request (RISC OS wrote a command to the hard disk) keeps the LED white for
+   -- about 0.4 s, so that even a single command is visible.
+   ide_led_stretch : process(main_clk)
+   begin
+      if rising_edge(main_clk) then
+         if main_ide_req /= "000" or main_hd_waitq = '1' then
+            main_ide_seen <= (others => '1');
+         elsif main_ide_seen /= 0 then
+            main_ide_seen <= main_ide_seen - 1;
+         end if;
+      end if;
+   end process ide_led_stretch;
+
+   main_drive_led_o     <= main_drive_led or main_fd_waitq or main_hd_waitq or or(main_ide_seen);
+   main_drive_led_col_o <= x"FFFFFF" when (main_fd_waitq or main_hd_waitq or or(main_ide_seen)) = '1' else main_drive_led_col;
 
    i_vdrives : entity work.vdrives
       generic map (
