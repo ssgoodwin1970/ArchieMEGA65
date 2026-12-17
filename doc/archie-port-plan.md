@@ -271,3 +271,11 @@ Floppies did nothing and IDEFS said "Bad drive" (side reset: hang). Fixes:
   without `archiecfg`, after switching SD cards, or while a floppy write cache is dirty.
 - Tests: CMOS module unit test (load, readback, change/quiet/clear flags) passes;
   `sim/run_tb.sh` passes with the new module.
+- First hardware test: settings survived resets but not a power cycle. Cause: the vdrive
+  dirty check (VD_DRV_READ) switches M2M$RAMROM_DEV to the vdrives device and does not switch
+  back, so the save read 256 bytes of vdrive registers and wrote them to archiecmos (and the
+  "clear changed" write went to the vdrives too, so it saved over and over). At power-on RISC OS
+  found a bad checksum and reset the CMOS to its own defaults (IDEFSDiscs 0, no desktop).
+  Fix: select the CMOS device again after the check. Also: the loader only loads a file with a
+  valid RISC OS checksum, and the saver only writes an image with a valid checksum.
+- Firmware test: `CORE/sim/cmosfw/run.sh <qnice-emulator>` (good, bad-checksum and empty file).

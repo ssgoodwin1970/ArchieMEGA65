@@ -238,7 +238,7 @@ _T_AFTER        MOVE    STR_F, R8
                 MOVE    600, @R0++
                 MOVE    0, @R0++
                 MOVE    0, @R0
-                RSUB    CORE_HANDLE_IO, 1
+                RSUB    HDD_HANDLE_IO, 1
                 MOVE    STR_HIO, R8
                 SYSCALL(puts, 1)
                 MOVE    0x7203, R8
@@ -269,7 +269,7 @@ _T_HIOW         MOVE    R1, R2
                 MOVE    1000, @R0++
                 MOVE    0, @R0++
                 MOVE    0, @R0
-                RSUB    CORE_HANDLE_IO, 1
+                RSUB    HDD_HANDLE_IO, 1
                 MOVE    STR_HIOW, R8
                 SYSCALL(puts, 1)
                 MOVE    0x7203, R8

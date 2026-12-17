@@ -38,6 +38,28 @@ CMOS_SEL        INCRB
                 DECRB
                 RET
 
+CMOS_DEV        INCRB                           ; select the CMOS device again
+                MOVE    M2M$RAMROM_DEV, R1      ; (without touching the saved
+                MOVE    CMOS_DEV_ID, @R1        ; selection)
+                MOVE    M2M$RAMROM_4KWIN, R1
+                MOVE    0, @R1
+                DECRB
+                RET
+
+; CMOS_ACC: RISC OS CMOS checksum, one byte at a time
+; R1: physical address, R9: byte; R5: running sum (start with 1),
+; R6: the stored checksum (byte 0x3F); R7 is used as scratch. These are the
+; registers of the caller: this subroutine does not change the register bank.
+CMOS_ACC        CMP     0x003F, R1
+                RBRA    _CMOSA_SUM, !Z
+                MOVE    R9, R6
+                RET
+_CMOSA_SUM      MOVE    R1, R7                  ; 0x00..0x0F: clock registers,
+                AND     0xFFF0, R7              ; not in the checksum
+                RBRA    _CMOSA_RET, Z
+                ADD     R9, R5
+_CMOSA_RET      RET
+
 CMOS_UNSEL      INCRB
                 MOVE    R8, R0
                 MOVE    CMOS_DEVSAVE, R8
@@ -98,6 +120,34 @@ CMOS_LOAD       SYSCALL(enter, 1)
                 RBRA    _CMOSL_DONE, !Z
                 CMP     0xFF, R9
                 RBRA    _CMOSL_OK, Z
+
+                ; pass 1: only load a file with a valid RISC OS checksum;
+                ; anything else keeps the built-in defaults (and gets
+                ; overwritten by the next save)
+                XOR     R1, R1                  ; R1: byte index
+                MOVE    1, R5                   ; R5: checksum seed
+                XOR     R6, R6                  ; R6: stored checksum
+_CMOSL_CHK      RSUB    CMOS_ACC, 1
+                ADD     1, R1
+                CMP     256, R1
+                RBRA    _CMOSL_CHKD, Z
+                SYSCALL(f32_fread, 1)
+                CMP     0, R10
+                RBRA    _CMOSL_CHK, Z
+                RBRA    _CMOSL_DONE, 1
+_CMOSL_CHKD     AND     0x00FF, R5
+                CMP     R5, R6
+                RBRA    _CMOSL_OK, !Z           ; bad: defaults, save later
+
+                ; pass 2: load
+                XOR     R9, R9                  ; back to byte 0
+                XOR     R10, R10
+                SYSCALL(f32_fseek, 1)
+                CMP     0, R9
+                RBRA    _CMOSL_DONE, !Z
+                SYSCALL(f32_fread, 1)
+                CMP     0, R10
+                RBRA    _CMOSL_DONE, !Z
 
                 XOR     R1, R1                  ; R1: byte index
                 MOVE    CMOS_REG_DATA, R2       ; R2: CMOS RAM
@@ -161,13 +211,30 @@ _CMOSH_VD       MOVE    R1, R8
                 CMP     R0, R1
                 RBRA    _CMOSH_VD, !Z
 
-_CMOSH_SAVE     RSUB    HDD_SDGRAB, 1
-                CMP     0, R8
-                RBRA    _CMOSH_UNSEL, !Z
+                ; VD_DRV_READ switched the device to the vdrives: back to ours
+_CMOSH_SAVE     RSUB    CMOS_DEV, 1
 
                 MOVE    CMOS_REG_CLR, R0        ; clear "changed" first: if
                 MOVE    1, @R0                  ; RISC OS writes during the
                                                 ; save, we save again later
+
+                XOR     R1, R1                  ; only save a valid CMOS image
+                MOVE    CMOS_REG_DATA, R2
+                MOVE    1, R5
+                XOR     R6, R6
+_CMOSH_CHK      MOVE    @R2++, R9
+                AND     0x00FF, R9
+                RSUB    CMOS_ACC, 1
+                ADD     1, R1
+                CMP     256, R1
+                RBRA    _CMOSH_CHK, !Z
+                AND     0x00FF, R5
+                CMP     R5, R6
+                RBRA    _CMOSH_UNSEL, !Z        ; RISC OS mid-update: skip
+
+                RSUB    HDD_SDGRAB, 1
+                CMP     0, R8
+                RBRA    _CMOSH_UNSEL, !Z
                 MOVE    CMOS_FILE, R8
                 XOR     R9, R9
                 XOR     R10, R10
