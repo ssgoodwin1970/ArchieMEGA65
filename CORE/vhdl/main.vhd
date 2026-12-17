@@ -105,6 +105,14 @@ entity main is
       ide_read_i              : in  std_logic;
       ide_readdata_o          : out std_logic_vector(15 downto 0);
 
+      -- CMOS RAM: QNICE port (QNICE clock domain), see archie_cmos.v
+      qnice_clk_i             : in  std_logic;
+      cmos_ce_i               : in  std_logic;
+      cmos_we_i               : in  std_logic;
+      cmos_addr_i             : in  std_logic_vector(11 downto 0);
+      cmos_data_i             : in  std_logic_vector(15 downto 0);
+      cmos_data_o             : out std_logic_vector(15 downto 0);
+
       drive_led_o             : out std_logic;
       drive_led_col_o         : out std_logic_vector(23 downto 0)
    );
@@ -164,6 +172,12 @@ component archie_main is
       ide_writedata_i      : in  std_logic_vector(15 downto 0);
       ide_read_i           : in  std_logic;
       ide_readdata_o       : out std_logic_vector(15 downto 0);
+      clk_q                : in  std_logic;
+      cmos_ce_i            : in  std_logic;
+      cmos_we_i            : in  std_logic;
+      cmos_addr_i          : in  std_logic_vector(11 downto 0);
+      cmos_data_i          : in  std_logic_vector(15 downto 0);
+      cmos_data_o          : out std_logic_vector(15 downto 0);
       fdd_led_o            : out std_logic;
       hdd_led_o            : out std_logic;
       dbg_rom_loaded_o     : out std_logic;
@@ -238,6 +252,12 @@ begin
          ide_writedata_i      => ide_writedata_i,
          ide_read_i           => ide_read_i,
          ide_readdata_o       => ide_readdata_o,
+         clk_q                => qnice_clk_i,
+         cmos_ce_i            => cmos_ce_i,
+         cmos_we_i            => cmos_we_i,
+         cmos_addr_i          => cmos_addr_i,
+         cmos_data_i          => cmos_data_i,
+         cmos_data_o          => cmos_data_o,
          fdd_led_o            => fdd_led,
          hdd_led_o            => hdd_led,
          dbg_rom_loaded_o     => dbg_rom,

@@ -174,6 +174,7 @@ _PREP_LI_RET    DECRB
 ;   R9: 0=OK, else error code
 PREP_START      INCRB
                 RSUB    HDD_INIT, 1             ; no hard disk images yet
+                RSUB    CMOS_LOAD, 1            ; CMOS RAM from the SD card
                 XOR     R8, R8
                 XOR     R9, R9
                 DECRB
@@ -254,6 +255,8 @@ WRN_WRONG_ADF   .ASCII_P "\n\nOnly 800K Archimedes floppy images are\n"
 ; This needs to be the last thing before the "Variables" sections starts
 ; IDE hard disks
 #include "hdd.asm"
+; CMOS RAM persistence
+#include "cmos.asm"
 
 END_OF_ROM      .DW 0
 
@@ -272,6 +275,7 @@ END_OF_ROM      .DW 0
 ; M2M Shell variables (only include, if you included "shell.asm" above)
 #include "../../M2M/rom/shell_vars.asm"
 #include "hdd_vars.asm"
+#include "cmos_vars.asm"
 
 ; ----------------------------------------------------------------------------
 ; Heap and Stack: Need to be located in RAM after the variables
@@ -297,9 +301,10 @@ HEAP            .BLOCK 1
 ; it comes to folders with a lot of files
 #else
 
-HEAP_SIZE       .EQU 28160                      ; 29184 - 1024 = 28160
-                                                ; (512 words less than the
-                                                ; template: hdd_vars.asm)
+HEAP_SIZE       .EQU 28128                      ; 29152 - 1024 = 28128
+                                                ; (544 words less than the
+                                                ; template: hdd_vars.asm,
+                                                ; cmos_vars.asm)
 HEAP            .BLOCK 1
 
 ; The monitor variables use 22 words, round to 32 for being safe and subtract

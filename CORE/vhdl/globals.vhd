@@ -87,6 +87,7 @@ constant C_DEV_ARCHIE_VD      : std_logic_vector(15 downto 0) := x"0101";     --
 constant C_DEV_ARCHIE_FD0     : std_logic_vector(15 downto 0) := x"0102";     -- mount buffer floppy 0 (HyperRAM); must be even
 constant C_DEV_ARCHIE_FD1     : std_logic_vector(15 downto 0) := x"0103";     -- mount buffer floppy 1 (HyperRAM); must be FD0 + 1
 constant C_DEV_ARCHIE_HDD     : std_logic_vector(15 downto 0) := x"0104";     -- IDE hard disks: sector port (archie_hdd.v)
+constant C_DEV_ARCHIE_CMOS    : std_logic_vector(15 downto 0) := x"0105";     -- CMOS RAM load/save port (archie_cmos.v)
 
 -- Virtual drive management system (handled by vdrives.vhd and the firmware)
 -- If you are not using virtual drives, make sure that:

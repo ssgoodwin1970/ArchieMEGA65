@@ -41,11 +41,12 @@ Everything else (Amber CPU, MEMC, IOC, VIDC, FDC 1772, IDE) is plain Verilog/Sys
 6. Hard disks (`.hdf`).
 7. Release `.cor` for R3.
 
-## SD card layout (planned)
+## SD card layout
 
 ```
 /archie/riscos.rom    (your own ROM, not in this repo)
-/archie/cmos.dat
+/archie/archiecfg     (menu settings)
+/archie/archiecmos    (CMOS RAM, 256 bytes)
 /archie/*.adf
 ```
 
@@ -88,7 +89,7 @@ the core window grows to 6 MB and we go to the full 4 MB of RAM.
     reads/writes RAM through the bridge.
 - [ ] Keyboard controller (phase 3) - keyboard input is tied off for now.
 - [x] Floppy drives, hard disks.
-- [ ] CMOS save, RTC.
+- [x] CMOS save. [ ] RTC.
 
 Known follow-ups:
 - `podule_ide.sv` loaded `rtl/riscdevide_rom.hex` with a Quartus-relative path; now `archie_ide_rom.mem` (in `CORE/rtl`, added to the Vivado projects).
@@ -253,3 +254,20 @@ Floppies did nothing and IDEFS said "Bad drive" (side reset: hang). Fixes:
 - Default CMOS now: monitor type 0 (normal, sync auto, VduCMOS &81), mode 15 (WimpMode &C4).
 - Open: mode 31 (800x600, 36 MHz) shows static; VGA 256-colour mode (28) jiggles with small
   artefacts. Probably VIDC DMA bandwidth at the higher pixel rates.
+
+## CMOS saved on the SD card
+
+- `CORE/rtl/archie_cmos.v` holds the 256 CMOS bytes (was `cmos_mem` in archie_main.v). Second
+  port for QNICE as device `C_DEV_ARCHIE_CMOS` (0x0105), window 0: 0x000-0x0FF bytes,
+  0x100 status (bit 0 write busy, bit 1 save request, bit 2 changed), 0x101 write = clear
+  "changed", 0x102 reads 0xC305.
+- "Changed" is set only when RISC OS writes a different value to a byte at physical 0x10 or
+  above (the clock registers 0x00-0x0F do not count). "Save request" = changed and no CMOS
+  write for 2^25 clocks (~0.8 s).
+- Firmware `CORE/m2m-rom/cmos.asm`: CMOS_LOAD in PREP_START (core still in reset) opens
+  `/archie/archiecmos` on CONFIG_DEVH. It must be 256 bytes; first byte 0xFF = keep the built-in
+  defaults (the shipped file is all 0xFF). CMOS_HANDLE_IO (CORE_HANDLE_IO) clears "changed",
+  writes all 256 bytes back and flushes. Same rules as the settings file: nothing is saved
+  without `archiecfg`, after switching SD cards, or while a floppy write cache is dirty.
+- Tests: CMOS module unit test (load, readback, change/quiet/clear flags) passes;
+  `sim/run_tb.sh` passes with the new module.

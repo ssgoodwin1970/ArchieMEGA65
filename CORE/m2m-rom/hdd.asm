@@ -445,14 +445,15 @@ _HDDX_RET       MOVE    R8, @--SP
                 RET
 
 ; ----------------------------------------------------------------------------
-; CORE_HANDLE_IO: serve the sector requests of archie_hdd.v
+; HDD_HANDLE_IO: serve the sector requests of archie_hdd.v (CORE_HANDLE_IO,
+; see cmos.asm)
 ;
 ; Called by the Shell HANDLE_IO (main loop, menu and file browser). Once a
 ; request has been served, we keep polling for a little while, because the
 ; next one of the same transfer follows within microseconds.
 ; ----------------------------------------------------------------------------
 
-CORE_HANDLE_IO  SYSCALL(enter, 1)
+HDD_HANDLE_IO   SYSCALL(enter, 1)
                 MOVE    HDD_DEVSAVE, R8
                 RSUB    SAVE_DEVSEL, 1
                 MOVE    M2M$RAMROM_DEV, R0

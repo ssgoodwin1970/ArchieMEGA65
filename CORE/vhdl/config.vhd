@@ -116,12 +116,12 @@ constant HELP_1 : string :=
    " are read and written directly on the\n" &
    " SD card. RISC OS sees them as IDEFS.\n\n" &
 
-   " Keyboard and mouse\n" &
-   " " & CHR_LINE_10 & CHR_LINE_1 & CHR_LINE_1 & CHR_LINE_1 & CHR_LINE_1 & CHR_LINE_1 & CHR_LINE_1 & CHR_LINE_1 & CHR_LINE_1 & "\n" &
-   " Run/Stop = F12, Restore = Break,\n" &
-   " MEGA = Menu, No Scroll = Adjust.\n" &
-   " 1351 or Amiga mouse in port 1. The Amiga\n" &
-   " right button needs a pull-up resistor.\n\n" &
+   " CMOS settings\n" &
+   " " & CHR_LINE_10 & CHR_LINE_1 & CHR_LINE_1 & CHR_LINE_1 & "\n" &
+   " *Configure changes are saved to the file\n" &
+   " /archie/archiecmos about a second after\n" &
+   " RISC OS makes them. To go back to the\n" &
+   " defaults, copy the original file back.\n\n" &
 
    " Press Space to close the help screen.";
 

@@ -96,6 +96,14 @@ module archie_main
    input             ide_read_i,
    output     [15:0] ide_readdata_o,
 
+   // CMOS RAM: QNICE port (clk_q), see archie_cmos.v
+   input             clk_q,
+   input             cmos_ce_i,
+   input             cmos_we_i,
+   input      [11:0] cmos_addr_i,
+   input      [15:0] cmos_data_i,
+   output     [15:0] cmos_data_o,
+
    output            fdd_led_o,
    output            hdd_led_o,
 
@@ -394,7 +402,7 @@ end
 ///////////////////////////////////////////////////////////////////////////////
 
 wire [7:0] eep_din, eep_addr;
-reg  [7:0] eep_dout;
+wire [7:0] eep_dout;
 wire       eep_read, eep_write;
 
 reg eep_ce;
@@ -423,12 +431,21 @@ EEPROM_24C0x eeprom
    .ram_done      ( 1'b1       )
 );
 
-reg [7:0] cmos_mem [0:255];
-initial $readmemh("archie_cmos.mem", cmos_mem);
-always @(posedge clk_sys) begin
-   if (eep_write) cmos_mem[eep_addr] <= eep_din;
-   eep_dout <= cmos_mem[eep_addr];
-end
+// The 256 bytes live in archie_cmos.v, which also lets the firmware load and save them
+archie_cmos i_cmos
+(
+   .clk_sys  ( clk_sys     ),
+   .addr_i   ( eep_addr    ),
+   .din_i    ( eep_din     ),
+   .we_i     ( eep_write   ),
+   .dout_o   ( eep_dout    ),
+   .clk_q    ( clk_q       ),
+   .q_ce_i   ( cmos_ce_i   ),
+   .q_we_i   ( cmos_we_i   ),
+   .q_addr_i ( cmos_addr_i ),
+   .q_data_i ( cmos_data_i ),
+   .q_data_o ( cmos_data_o )
+);
 
 ///////////////////////////////////////////////////////////////////////////////
 // ROM loader: pack bytes into 32-bit words

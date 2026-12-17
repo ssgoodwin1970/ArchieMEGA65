@@ -340,6 +340,8 @@ signal main_ide_read          : std_logic;
 signal main_ide_readdata      : std_logic_vector(15 downto 0);
 signal qnice_hdd_ce           : std_logic;
 signal qnice_hdd_data         : std_logic_vector(15 downto 0);
+signal qnice_cmos_ce          : std_logic;
+signal qnice_cmos_data        : std_logic_vector(15 downto 0);
 
 -- QNICE clock domain: disk image mount buffers (in HyperRAM, see C_HMAP_FDBUF)
 signal qnice_fdbuf_cs         : std_logic;
@@ -586,6 +588,13 @@ begin
          ide_read_i           => main_ide_read,
          ide_readdata_o       => main_ide_readdata,
 
+         qnice_clk_i          => qnice_clk_i,
+         cmos_ce_i            => qnice_cmos_ce,
+         cmos_we_i            => qnice_dev_we_i,
+         cmos_addr_i          => qnice_dev_addr_i(11 downto 0),
+         cmos_data_i          => qnice_dev_data_i,
+         cmos_data_o          => qnice_cmos_data,
+
          drive_led_o          => main_drive_led,
          drive_led_col_o      => main_drive_led_col
       ); -- i_main
@@ -771,6 +780,7 @@ begin
       qnice_vd_we          <= '0';
       qnice_fdbuf_cs       <= '0';
       qnice_hdd_ce         <= '0';
+      qnice_cmos_ce        <= '0';
 
       case qnice_dev_id_i is
 
@@ -795,6 +805,13 @@ begin
             if qnice_dev_addr_i(27 downto 12) = x"0000" then
                qnice_hdd_ce      <= qnice_dev_ce_i;
                qnice_dev_data_o  <= qnice_hdd_data;
+            end if;
+
+         -- CMOS RAM (archie_cmos.v inside archie_main), 4k window 0 only
+         when C_DEV_ARCHIE_CMOS =>
+            if qnice_dev_addr_i(27 downto 12) = x"0000" then
+               qnice_cmos_ce     <= qnice_dev_ce_i;
+               qnice_dev_data_o  <= qnice_cmos_data;
             end if;
 
          -- RISC OS ROM loader: write-only byte stream (see i_qnice2rom below)
