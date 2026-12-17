@@ -290,6 +290,7 @@ TEST_LBAS       .DW 0x0000, 0x0000
                 .ORG    0x8000
 
 HANDLE_DEV      .BLOCK  18                      ; FAT32$DEV_STRUCT_SIZE
+CONFIG_DEVH     .BLOCK  18
 FH1             .BLOCK  12                      ; FAT32$FDH_STRUCT_SIZE
 FH2             .BLOCK  12
 #include "../../m2m-rom/hdd_vars.asm"

@@ -329,7 +329,10 @@ HDD_SDGRAB      INCRB
                 RSUB    FAT32$FLUSH, 1          ; R9: 0 or error
                 MOVE    R9, R8
                 MOVE    0, @R0                  ; owned by nobody
-                MOVE    R1, R9
+                MOVE    CONFIG_DEVH, R0         ; the settings file has its
+                ADD     FAT32$DEV_BUFFERED_FDH, R0 ; own device handle; it is
+                MOVE    0, @R0                  ; never dirty (ROSM_SAVE
+                MOVE    R1, R9                  ; flushes), so just forget it
                 DECRB
                 RET
 
