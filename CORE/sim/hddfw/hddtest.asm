@@ -230,6 +230,53 @@ _T_AFTER        MOVE    STR_F, R8
                 SUB     1, R5
                 RBRA    _T_AFTER, !Z
 
+                ; CORE_HANDLE_IO with a faked pending read request:
+                ; disk 0, sector 600 (the sector port is plain RAM here, so
+                ; the request stays "pending" and is served 64 times)
+                MOVE    0x7200, R0
+                MOVE    1, @R0++
+                MOVE    600, @R0++
+                MOVE    0, @R0++
+                MOVE    0, @R0
+                RSUB    CORE_HANDLE_IO, 1
+                MOVE    STR_HIO, R8
+                SYSCALL(puts, 1)
+                MOVE    0x7203, R8
+                MOVE    @R8, R8
+                SYSCALL(puthex, 1)
+                MOVE    STR_D, R8
+                SYSCALL(puts, 1)
+                MOVE    0x7003, R0
+_T_HIOB         MOVE    @R0, R8
+                SYSCALL(puthex, 1)
+                SUB     1, R0
+                CMP     0x6FFF, R0
+                RBRA    _T_HIOB, !Z
+                SYSCALL(crlf, 1)
+
+                ; faked write request: disk 0, sector 1000, data i ^ 0x5A
+                MOVE    0x7000, R0
+                XOR     R1, R1
+_T_HIOW         MOVE    R1, R2
+                XOR     0x5A, R2
+                AND     0x00FF, R2
+                MOVE    R2, @R0++
+                ADD     1, R1
+                CMP     512, R1
+                RBRA    _T_HIOW, !Z
+                MOVE    0x7200, R0
+                MOVE    3, @R0++
+                MOVE    1000, @R0++
+                MOVE    0, @R0++
+                MOVE    0, @R0
+                RSUB    CORE_HANDLE_IO, 1
+                MOVE    STR_HIOW, R8
+                SYSCALL(puts, 1)
+                MOVE    0x7203, R8
+                MOVE    @R8, R8
+                SYSCALL(puthex, 1)
+                SYSCALL(crlf, 1)
+
                 MOVE    STR_DONE, R8
                 SYSCALL(puts, 1)
                 HALT
@@ -258,6 +305,8 @@ STR_D           .ASCII_W " D "
 STR_F           .ASCII_W " F "
 STR_W           .ASCII_W "WRITEPOS "
 STR_V           .ASCII_W "HDDWRITE "
+STR_HIO         .ASCII_W "HANDLEIO "
+STR_HIOW        .ASCII_W "HANDLEIOW "
 STR_DONE        .ASCII_W "DONE\n"
 
 TEST_N          .EQU 25

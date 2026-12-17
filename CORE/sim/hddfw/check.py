@@ -71,6 +71,12 @@ b2 = expect_block(776)
 need(struct.unpack_from('<I', img, b2 * 512)[0] == 776, 'sector 776 untouched')
 b3 = expect_block(778)
 need(struct.unpack_from('<I', img, b3 * 512)[0] == 778, 'sector 778 untouched')
+m = re.search(r'HANDLEIO (\w{4}) D (\w{16})', log)
+need(m and m.group(1) == '0001' and m.group(2) == '0000000000020058', 'CORE_HANDLE_IO read')
+m = re.search(r'HANDLEIOW (\w{4})', log); need(m and m.group(1) == '0001', 'CORE_HANDLE_IO write status')
+b4 = expect_block(1000)
+need(img[b4 * 512:(b4 + 1) * 512] == bytes((i ^ 0x5A) & 0xFF for i in range(512)), 'CORE_HANDLE_IO write on card')
+need(struct.unpack_from('<I', img, expect_block(999) * 512)[0] == 999, 'sector 999 untouched')
 need('DONE' in log, 'program finished')
 
 for e in errors:
